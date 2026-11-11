@@ -1,5 +1,9 @@
 # Phase 0-C §1 — design options for the owner before the pilot (2026-11-11)
 
+**Decided 2026-11-11.** The owner's choices (D1 a, D2 a, D3 a at 25 N, D4 a, D5 a, D6 a, D7 a, D8 a; all four deviations
+approved) are recorded in plan_coupled_phase0.md §3b and implemented in `envs/coupled_carry/config.py`. The text below is
+the options note as written before the decision; "provisional" values in it are the pre-decision ones.
+
 `envs/coupled_carry/` is built and runs. Nothing in it is frozen: every number that the plan leaves open sits in
 `envs/coupled_carry/config.py` with `FROZEN = False`, and `scene.py` / `sweep.py` refuse to produce pilot or full-run
 output until that flag is set by an owner-approved commit. The pilot (§2) has not been run.

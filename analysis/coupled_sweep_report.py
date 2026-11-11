@@ -17,8 +17,11 @@ def main(argv=None):
     ap.add_argument("--repeat_fraction", type=float, default=0.2)
     ap.add_argument("--repeats", type=int, default=3)
     ap.add_argument("--parallel", type=int, default=12)
+    ap.add_argument("--out", default=None, help="directory for report.md / report.json (default: the sweep directory)")
     a = ap.parse_args(argv)
     root = pathlib.Path(a.root)
+    out = pathlib.Path(a.out) if a.out else root
+    out.mkdir(parents=True, exist_ok=True)
     files = sorted(root.glob("s*/r*/summary.json"))
     assert files, f"no summaries under {root}"
     per_scene, rows_all, walls = [], [], []
@@ -45,11 +48,11 @@ def main(argv=None):
     cpu_h = runs_full * 720 * sec_branch / 3600
     rep = {"n_scene_runs": len(files), "n_branches": n, "sec_per_branch_incl_approach": sec_branch,
            "sec_per_branch_only": float(np.mean([r["wall_s"] for r in rows_all])),
-           "projected_full_cpu_hours": cpu_h, "projected_full_wall_hours": cpu_h / a.parallel, "projection": vars(a),
+           "projected_full_cpu_hours": cpu_h, "projected_full_wall_hours": cpu_h / a.parallel, "projection": {k: v for k, v in vars(a).items() if k != "out"},
            "agreement_outcome": agree_outcome, "agreement_safe": agree_safe, "agreement_flags": agree_flags,
            "n_disagree": int((A != B).sum()), "outcome_distribution_A": dist, "flag_counts_A": any_flag, "per_scene": per_scene,
            "frozen": all(p["frozen"] for p in per_scene)}
-    (root / "report.json").write_text(json.dumps(rep, indent=1))
+    (out / "report.json").write_text(json.dumps(rep, indent=1))
     L = [f"# Sweep report — {root}", "",
          f"Config: {per_scene[0]['config_version']} (frozen: {rep['frozen']}). {len(files)} scene runs, {n} branches.", "",
          "## Timing", "",
@@ -69,7 +72,7 @@ def main(argv=None):
         top = max(fails, key=fails.get) if fails else ""
         h = p["hidden"]
         L.append(f"| {p['scene_id']} r{p['repeat']} | {p['object_id']} | {h['mass']} | {h['mu']} | {h['com_frac']} | {p['n_safe_A']} | {top} |")
-    (root / "report.md").write_text("\n".join(L) + "\n")
+    (out / "report.md").write_text("\n".join(L) + "\n")
     print("\n".join(L))
 
 

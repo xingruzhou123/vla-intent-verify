@@ -63,3 +63,7 @@ is cancelled for now (resumable if the negative result is written up).
 ## Scope of closure (added 2026-11-11)
 
 "Direction closed" above refers to the fixed-grasp, fixed-path F × s formulation and to probing for (F, s) only. Coupled grasp–trajectory–environment safety was not tested and is not closed. See plan_coupled_phase0.md (branch coupled-phase0).
+
+## Note on the COM-offset mechanism (added 2026-11-11)
+
+Phase 0-C found that editing `body_ipos` after compilation breaks MuJoCo's collision tree for multi-geom bodies. This does not affect Phase-1 results: every Phase-1 and probing object is the single-geom `BoxObject` of `envs/feasibility_carry/env.py` (one collision geom, one bounding-volume node), and a re-run with a 0.3 w offset shows full 4-point pad contact at the commanded force.

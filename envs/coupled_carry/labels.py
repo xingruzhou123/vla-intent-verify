@@ -1,7 +1,8 @@
 """Outcome labels for CoupledCarry branches — implementation A (plan_coupled_phase0.md §1).
 
-Implementation B (labels_b.py) is written separately from the specification below and must not import this file.
-Thresholds come from config.LABELS (PROVISIONAL until frozen) and are passed in, never read from globals here.
+The normative definition is docs/coupled_label_spec.md (the summary below restates it). Implementation B
+(labels_b.py) was written from that document by a separate agent without access to this file.
+Thresholds come from config.LABELS and are passed in, never read from globals here.
 
 Specification (one branch = approach record `app` shared by the (k, tilt) cell + branch record `rec`):
   reference   the last row of the hold phase.

@@ -13,7 +13,6 @@ from multiprocessing import Pool
 import numpy as np
 from . import config as C
 from . import labels as LA
-from . import labels_b as LB
 
 PERT = {"pose_sd": 0.002, "yaw_sd": float(np.deg2rad(2.0)), "mu_sd": 0.03}     # repeat perturbations, as Phase 1
 
@@ -29,6 +28,7 @@ def perturbation(scene_id, r):
 def run_scene(job):
     from .env import CoupledCarry                       # import here: one MuJoCo context per worker
     scene, out_root, repeat, save_rec, grid = job
+    from . import labels_b as LB
     out = pathlib.Path(out_root) / scene["scene_id"] / f"r{repeat}"
     (out / "rec").mkdir(parents=True, exist_ok=True)
     env = CoupledCarry(scene)

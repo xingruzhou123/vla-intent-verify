@@ -71,6 +71,7 @@ class CoupledCarry(FeasibilityCarry):
         self.scene = scene
         self.geom = families.build(scene["family"], scene["scale"])
         self._v6b = np.zeros(6)
+        self.cmd_log = None            # optional list: (time at command, commanded pad midpoint xyz, commanded quaternion wxyz)
         super().__init__(cfg or C.CoupledConfig(), seed=seed)
 
     # ------------------------------------------------------------------ model
@@ -221,6 +222,8 @@ class CoupledCarry(FeasibilityCarry):
         for k in range(1, n + 1):
             a = float(_minjerk(k / self.cfg.control_freq, duration))
             mat = m_to if same else sl([a]).as_matrix()[0]
+            if self.cmd_log is not None:
+                self.cmd_log.append((self.sim.data.time, *(p_from + (p_to - p_from) * a), *T.convert_quat(T.mat2quat(mat), to="wxyz")))
             self.run_step(self.site_pos(p_from + (p_to - p_from) * a, mat), mat, rec)
 
     def hold_pose(self, padmid, mat, duration, rec=None):

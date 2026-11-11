@@ -46,8 +46,13 @@ def generate(n, seed, ranges=None, test_fraction=0.3):
                               "pos": [goal[0] + sgn * (half[0] + cx + 0.01), goal[1], bh / 2], "half": [0.01, 0.04, bh / 2]})
         # shelf edge: a board over the +x side of the carry corridor
         if rng.random() < R["p_shelf"]:
-            ex, sy, sz = _u(rng, R["shelf_edge_x"]), _u(rng, R["shelf_y"]), _u(rng, R["shelf_bottom_z"])
-            obstacles.append({"name": "shelf", "kind": "shelf", "pos": [ex + 0.15, sy, sz + 0.01], "half": [0.15, R["shelf_half_y"], 0.01]})
+            ex, us, sz = _u(rng, R["shelf_edge_x"]), float(rng.random()), _u(rng, R["shelf_bottom_z"])
+            # owner D7: every point of the board is ≥ shelf_min_dist from the pick and the goal along the path (y)
+            hy = min(R["shelf_half_y"], 0.5 * (goal[1] - pick[1] - 2 * R["shelf_min_dist"]))
+            assert hy >= 0.004, "pick and goal too close for a shelf"
+            lo, hi = pick[1] + R["shelf_min_dist"] + hy, goal[1] - R["shelf_min_dist"] - hy
+            sy = lo + us * (hi - lo)
+            obstacles.append({"name": "shelf", "kind": "shelf", "pos": [ex + 0.15, sy, sz + 0.01], "half": [0.15, hy, 0.01]})
         # neighbour objects: static boxes on the table, kept clear of the pick and slot footprints
         keep_out = [((pick[0], pick[1]), (half[0] + 0.02, half[1] + 0.045)), ((goal[0], goal[1]), (half[0] + cx + 0.04, max(half[1], 0.04) + 0.045))]
         n_nb = int(rng.choice(R["n_neighbors"]))
