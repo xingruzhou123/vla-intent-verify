@@ -9,8 +9,8 @@ a seed other than GENERATOR_SEED).
 from dataclasses import dataclass, field
 from envs.feasibility_carry.env import CarryConfig
 
-FROZEN = False
-CONFIG_VERSION = "provisional-2026-11-11"
+FROZEN = True
+CONFIG_VERSION = "frozen-2026-11-11"
 CALIBRATION_SHA256 = "d4a6ba58e55d393a7bab2c7a950239dfa4682ac1cfa27b2e637933f65b248bbb"   # content hash of calibration/profiles_v1.npz (calibrate.py)
 
 # ------------------------------------------------------------------------------------------------- action grid (720)
