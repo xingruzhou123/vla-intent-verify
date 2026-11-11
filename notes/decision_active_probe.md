@@ -320,3 +320,8 @@ a residual corrector would need many objects per bin with such persistent misses
   vocabulary artefact, and nothing in the residual is a learnable pattern at this data size.
 - Direction closed (owner, 2026-11-03). The dataset is not tagged: the final dataset tag waits for the owner audit
   sign-off (audit still cancelled for now, resumable).
+
+## Scope of closure (added 2026-11-11)
+
+Closed: probing to select (F, s) under fixed grasp, fixed path and fixed scene.
+Not tested and not closed: coupled grasp–trajectory–environment safety. See plan_coupled_phase0.md (branch coupled-phase0).

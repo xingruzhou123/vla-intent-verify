@@ -150,3 +150,8 @@ recovered window (N) and whether a grid level falls inside it are reported along
 
 - kp = 150, six combinations: results/phase1/demo_report/report.md (2026-10-29).
 - kp = 600, (a) 1.5 kg / μ 0.2 and (c) 1.5 kg / μ 0.4: results/phase1/demo600_report/report.md (2026-10-29).
+
+## Scope of closure (added 2026-11-11)
+
+Closed: learning (F, s) under fixed grasp point, fixed wrist orientation, fixed carry path and fixed scene.
+Not tested and not closed: safety determined jointly by grasp point, orientation, trajectory, speed, force, object properties and environment. See plan_coupled_phase0.md (branch coupled-phase0).

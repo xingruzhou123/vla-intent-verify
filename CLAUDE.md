@@ -29,3 +29,12 @@ Rules:
 - After finishing a task, update status.md: tick checklist items, update blockers, add a dated log line.
 - GPU: RTX 5080 (16 GB, Blackwell sm_120). MuJoCo sweeps and probes run here; π0.5 inference fits in bf16 (≈ 9.5 GiB);
   LoRA training with the extra heads goes to the A100 — ask before starting anything that needs fine-tuning.
+## Active plan on branch coupled-phase0
+
+plan_coupled_phase0.md is the only active plan on this branch. plan.md (F × s) is closed. Thresholds in plan_coupled_phase0.md are frozen; never change them after seeing results.
+
+## Branch rule (coupled-phase0)
+
+- Work only on branch `coupled-phase0` in this directory. At session start run `git branch --show-current`; if it is not `coupled-phase0`, stop and tell me.
+- Never run git checkout, switch, branch, merge, rebase, reset --hard, or push. The owner manages branches.
+- Do not read or modify ~/vla-intent-verify (that is the semantic-obligations worktree).

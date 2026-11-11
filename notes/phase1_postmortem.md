@@ -59,3 +59,7 @@ is cancelled for now (resumable if the negative result is written up).
 - Reusable: `envs/feasibility_carry/` (force-limited Panda carry, state branching, labels v3), the sweep / bisection
   tooling, `crosscheck_b.py` + `analysis/crosscheck_g7g8.py`, the analytic baselines B5a/B5b with per-fold calibration,
   and the gate workflow (frozen criteria, executed selections, bootstrap CIs over units).
+
+## Scope of closure (added 2026-11-11)
+
+"Direction closed" above refers to the fixed-grasp, fixed-path F × s formulation and to probing for (F, s) only. Coupled grasp–trajectory–environment safety was not tested and is not closed. See plan_coupled_phase0.md (branch coupled-phase0).
