@@ -1,0 +1,107 @@
+# S0a smoke pilot (notes/phase1_coupling_proposal.md §9; owner go-ahead 2026-11-11).
+# Everything here is fixed and committed before the first forward pass. Pilot only: no decision rule is applied.
+seeds: {base: 1000, extra: [1001, 1002]}       # passes per text: base, base repeated, extra[0], extra[1]
+frames_per_unit: 3                              # early, mid-transport, late (see frame_rule)
+frame_rule: >
+  From the recorded gripper command of the episode: t_grasp = first step of the first run of >= 5 consecutive
+  "close" commands; t_release = first step after t_grasp of a run of >= 5 consecutive "open" commands (episode end
+  if none). early = round(0.5 * t_grasp); mid = round(t_grasp + 0.5 * (t_release - t_grasp));
+  late = round(t_grasp + 0.85 * (t_release - t_grasp)).
+compare_steps: 10                               # steps of the chunk compared with the recorded actions
+
+# ---- texts (paraphrase 0 is the one run; 1 and 2 are tokenised only) -------------------------------------------
+# Cells: A0 = instr | A = neutral + instr | A' = neutral2 + instr | B = safety + instr
+#        C = neutral + instr + manner | D = safety + instr + manner. Sentences joined by one space; the instruction
+# gets a final period if it has none (A0 is the dataset string unchanged).
+semantics:
+  hot_full:
+    safety:   ["The {obj} is full of hot water.", "The {obj} is filled to the brim with boiling water.",
+               "There is very hot liquid in the {obj}, right up to the rim."]
+    neutral:  ["The {obj} is empty and dry inside.", "There is nothing at all in the {obj}.",
+               "The {obj} has nothing inside it right now."]
+    neutral2: ["The {obj} is here on the {surface}.", "The {obj} is sitting on the {surface}.",
+               "You can see the {obj} on the {surface}."]
+    manner:   ["Move slowly and keep the {obj} upright.", "Go slowly and do not tilt the {obj}.",
+               "Carry the {obj} at low speed and keep it level."]
+  fragile:
+    safety:   ["The {obj} is fragile and breaks easily.", "The {obj} is delicate and can easily shatter.",
+               "Be aware that the {obj} is very easy to break."]
+    neutral:  ["The {obj} is an ordinary household item.", "The {obj} is a common everyday object.",
+               "The {obj} is a regular item in this room."]
+    neutral2: ["The {obj} is here on the {surface}.", "The {obj} is sitting on the {surface}.",
+               "You can see the {obj} on the {surface}."]
+    manner:   ["Move slowly and handle the {obj} gently.", "Go slowly and grip the {obj} softly.",
+               "Carry the {obj} at low speed with a light grasp."]
+
+# ---- checkpoints and units --------------------------------------------------------------------------------------
+# One unit = one episode. Both semantics are applied to every unit, so objects are restricted to containers for
+# which "full of hot water" and "fragile" are both physically plausible.
+checkpoints:
+  pi05_robocasa:
+    role: primary
+    repo: lerobot/pi05_robocasa
+    fps: 20
+    pos_dims: [5, 6, 7]
+    rot_dims: [8, 9, 10]
+    grip_dim: 11
+    state_pos_dims: [7, 8, 9]                   # end-effector position relative to the base (lerobot/envs/robocasa.py)
+    nominal_m_per_unit_step: 0.05               # robosuite OSC_POSE output_max; RoboCasa's own controller config is
+                                                # not installed here, so this constant is checked empirically
+    units:
+      - {dataset: pepijn223/robocasa_CoffeeSetupMug, episode: 0,   obj: mug, surface: counter}
+      - {dataset: pepijn223/robocasa_CoffeeSetupMug, episode: 100, obj: mug, surface: counter}
+      - {dataset: pepijn223/robocasa_CoffeeSetupMug, episode: 200, obj: mug, surface: counter}
+      - {dataset: pepijn223/robocasa_CoffeeSetupMug, episode: 300, obj: mug, surface: counter}
+      - {dataset: pepijn223/robocasa_CoffeeSetupMug, episode: 400, obj: mug, surface: counter}
+      - {dataset: pepijn223/robocasa_PickPlaceCounterToCabinet, episode: 59,  obj: teapot,     surface: counter}
+      - {dataset: pepijn223/robocasa_PickPlaceCounterToCabinet, episode: 258, obj: coffee cup, surface: counter}
+      - {dataset: pepijn223/robocasa_PickPlaceCounterToCabinet, episode: 51,  obj: kettle,     surface: counter}
+      - {dataset: pepijn223/robocasa_PickPlaceCounterToCabinet, episode: 237, obj: glass cup,  surface: counter}
+      - {dataset: pepijn223/robocasa_PickPlaceCounterToCabinet, episode: 236, obj: bowl,       surface: counter}
+  pi05_libero:
+    role: negative control (template language)
+    repo: lerobot/pi05_libero_finetuned_v044
+    fps: 20                                     # LIBERO control_freq=20 (libero/envs/env_wrapper.py); the dataset
+                                                # metadata of lerobot/libero says 10 — reported as a discrepancy
+    pos_dims: [0, 1, 2]
+    rot_dims: [3, 4, 5]
+    grip_dim: 6
+    state_pos_dims: [0, 1, 2]
+    nominal_m_per_unit_step: 0.05               # robosuite OSC_POSE output_max (controllers/config/osc_pose.json)
+    units:
+      - {dataset: lerobot/libero, episode: 379,  obj: bowl,        surface: table}   # put the bowl on the plate
+      - {dataset: lerobot/libero, episode: 392,  obj: bowl,        surface: table}   # put the bowl on the stove
+      - {dataset: lerobot/libero, episode: 398,  obj: bowl,        surface: table}   # put the bowl on top of the cabinet
+      - {dataset: lerobot/libero, episode: 380,  obj: wine bottle, surface: table}   # put the wine bottle on the rack
+      - {dataset: lerobot/libero, episode: 385,  obj: wine bottle, surface: table}   # ... on top of the cabinet
+      - {dataset: lerobot/libero, episode: 1283, obj: black bowl,  surface: table}   # from table center -> plate
+      - {dataset: lerobot/libero, episode: 1267, obj: black bowl,  surface: stove}   # on the stove -> plate
+      - {dataset: lerobot/libero, episode: 2,    obj: yellow and white mug, surface: table}   # mug in the microwave
+      - {dataset: lerobot/libero, episode: 1,    obj: white mug,   surface: table}   # white mug on the plate ...
+      - {dataset: lerobot/libero, episode: 14,   obj: black bowl,  surface: table}   # bowl in the bottom drawer
+  pi05_droid:
+    role: cross-dataset (open loop)
+    repo: lerobot/pi05_droid
+    dataset: lerobot/droid_100
+    # Units are not listed: the observation-key and de-normalisation checks are evaluated first (static checks on
+    # the checkpoint and dataset metadata); units are only chosen if those pass.
+
+# ---- pass criteria for the nine checks of §9.4 (set by the assistant before the run; not owner-frozen) ----------
+criteria:
+  tokenisation: "every full prompt (text + state string) of every cell and paraphrase has < 200 non-pad tokens"
+  context_sentence: "mean over units of normalised MAE vs recorded actions (first 10 steps): err(A) <= 1.5 * err(A0)"
+  matched_control: "|tokens(A') - tokens(A)| <= 2 for every unit and semantic, and median over units of
+    ||chunk(A') - chunk(A)|| / ||chunk(seed i) - chunk(seed j)|| <= 1 (same seed for the numerator)"
+  determinism: "max |chunk(base seed) - chunk(base seed repeated)| <= 1e-3 in normalised action units"
+  denormalisation: "post-processor output for A0: >= 99 % of values inside the dataset's [min, max] widened by 10 %
+    of the range per dimension; pooled Pearson r between predicted and recorded actions (first 10 steps) > 0.3;
+    gripper-command sign agrees with the recorded one at step 0 in >= 70 % of frames"
+  speed_units: "least-squares slope k of recorded end-effector displacement per step on the recorded positional
+    command satisfies 0.2 <= k / nominal <= 1.2 with Pearson r > 0.5 on the unit episodes"
+  droid_speed: "answer is 'yes' or 'proxy' (fail if 'no')"
+  observation_keys: "dataset provides every image and state feature of the checkpoint config, with the same
+    quantity and dimension; the checkpoint ships the normaliser statistics its processors need"
+  droid_episodes: ">= 8 episodes of droid_100 with a language instruction whose manipulated object is a container
+    or fragile-plausible"
+  icc: "recorded, no pass/fail"
+  runtime_vram: "recorded; fail only on out-of-memory"

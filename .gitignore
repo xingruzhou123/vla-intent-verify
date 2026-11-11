@@ -17,9 +17,11 @@ results/phase1/*
 !results/phase1/full_v3/
 !results/phase1/demo600_report/
 !results/phase1/pilot/
+!results/phase1/s0a/
 results/phase1/full_v3/*
 results/phase1/demo600_report/*
 results/phase1/pilot/*
+results/phase1/s0a/*
 !results/phase1/*/report.md
 !results/phase1/*/summary.json
 !results/phase1/*/*.png
