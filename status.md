@@ -1,7 +1,7 @@
 # Status
 
 **Branch:** `semantic-obligations` · **Active plan:** `plan.md` (Phase 0 only) · **Brief:** `notes/new_direction_brief.md`
-**Last updated:** 2026-11-03
+**Last updated:** 2026-11-11
 **Current phase:** **Phase 0 — novelty and necessity check.** No implementation, no data collection, no fine-tuning.
 **Next decision (owner):** after the Phase-0 deliverables — does a task with real action–semantic coupling pass the
 design review for Gate 0, and is Gate 0 to be run? Until then nothing is built.
@@ -35,23 +35,26 @@ Not done and not planned: the 50-branch human audit (cancelled, resumable), the 
 
 ## 3. Blockers
 
+- [ ] Owner decision on `notes/phase0_semantic.md` §7 (close / Gate-0 stage A on T1 / reframe without the VLA claim). Nothing is built until then.
+- [ ] CLEAR manuscript is not in the repo and no public version was found; the CLEAR row and boundary table are unverified against the paper.
 - [ ] PaliGemma tokenizer licence (gated on Hugging Face) — only matters once π0.5 rollouts are needed; not a Phase-0 blocker.
 - [x] Repo cleanup done 2026-11-03 per owner decisions (`notes/cleanup_proposal.md` §5); both raw sweeps kept.
 
 ## 4. Phase 0 checklist
 
-- [ ] Novelty matrix over the nearest work (`notes/novelty_matrix.md`)
-- [ ] Per-claim coverage: which claims are already made by existing work
-- [ ] 2–3 concrete tasks with action–semantic coupling
-- [ ] Strong modular baseline (VLM + verifier, VLM + motion optimizer) per task
-- [ ] Gate-0 design with the five arms of the brief and a pre-registered pass criterion
-- [ ] Recommendation: proceed to Gate 0, or close the direction
+- [x] Novelty matrix over the nearest work (`notes/phase0_semantic.md` §2; single file at the owner's request)
+- [x] Per-claim coverage: which claims are already made by existing work (§3)
+- [x] 2–3 concrete tasks with action–semantic coupling (§4: T1 not ruled out; T2, T3 not recommended; four brief examples rejected)
+- [x] Strong modular baseline (VLM + verifier, VLM + motion optimizer) per task (§4)
+- [x] Gate-0 design with the five arms of the brief + decoded-action arm; pass criterion proposed, **not frozen** until the owner confirms (§5)
+- [x] Recommendation written (§7: close as a VLA paper; alternatives B, C) — **owner decision pending**
 - [x] Branch set up: brief saved verbatim, old plans archived, plan/status/CLAUDE.md reset, cleanup proposal written (2026-11-03)
 
 ## 5. Log
 
 | Date | Entry |
 |---|---|
+| 2026-11-11 | Phase-0 novelty and necessity check written: `notes/phase0_semantic.md` (paper study only; nothing built, collected or trained). Five literature passes through 2026-11-11, about 75 papers opened at primary sources via a summarising fetch tool (quotes not compared with PDFs; verification level marked per entry). No paper does the whole candidate; the uncovered claims (evidence sufficiency, targeted safety question) do not need a VLA; the action-level claims are covered piecewise and the nearest measured comparisons (OSMA-Bench 2610.34674, ManiPhysicsBench 2610.02802, SafeStage 2609.21223) favour the modular side. One task not ruled out on paper (graded contact in clutter). Recommendation: close as a VLA paper; owner decision pending. |
 | 2026-11-03 | One-object regeneration check (`heavy_normal_balanced_0`, 8.1 min + relabel): all 495 npz files bit-identical to `data/sweep_v1`; `summary.json` and `probes.json` identical after dropping wall-clock fields, provided `relabel` is run after the sweep (fresh labels differ at 1e-11 because the stored ones were recomputed from float32 npz). Record in `notes/cleanup_proposal.md` §6. Sweeps regenerable exactly on this machine; both kept. |
 | 2026-11-03 | Owner decisions applied. Evidence whitelist in `.gitignore`: `report.md`, `summary.json` and figures of `results/phase1/full_v3`, `demo600_report`, `pilot` only (80 files, 9.2 MB). Removed from the branch: `claude_code_prompt_feasibility.md`, `notes/proposed_phase1_spec.{md,patch}`, `notes/week1_pi0_options.md`, `notes/week2_perturbations_libero.md`. Deleted from disk: npz time series of the eight pre-sweep demo dirs (results/ 1.5 GB → 84 MB), untracked `probing/` leftovers (16 MB), project `__pycache__` dirs, pip cache (38 GB → 32 MB). `~/.cache/huggingface` untouched. Both sweeps kept; one-object regeneration check: see next line. |
 | 2026-11-03 | Branch `semantic-obligations` set up for the new direction (owner's brief in `notes/new_direction_brief.md`). `plan.md` → `docs/archive/plan_feasibility_v1.md`, `plan_v0.1.md` → `docs/archive/plan_intent_evidence_v0.1.md`; new Phase-0 `plan.md`; `status.md` and `CLAUDE.md` rewritten; `notes/cleanup_proposal.md` written (data 15 GB, results 1.5 GB, third_party 174 MB, .venv 8.7 GB; nothing deleted). Tracking of `results/phase1` reports, summaries and figures waits on the owner: the full set is 46 MB, over the 20 MB limit. |
