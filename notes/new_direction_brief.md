@@ -102,3 +102,34 @@ CLEAR 在 LLM 规划层面对显式计划进行基于场景证据的验证。新
 6. 如果找不到能通过第 0 道门的任务，请明确建议关闭这个方向，不要为了使用 VLA 反向制造问题。
 
 暂时不要写四个月计划，也不要开始收集数据或微调模型。先证明问题新、VLA 有必要、并且与 CLEAR 有实质区别。
+Additional constraints:
+
+7. Add a strong decoded-action baseline:
+   VLM obligation extraction + rollout of the decoded action chunk +
+   pre-dispatch verification. Do not attribute an advantage to internal
+   VLA representations unless it remains after comparison with this
+   baseline.
+
+8. For every candidate task, separate four layers:
+   obligation extraction, evidence sufficiency, action verification,
+   and constrained action generation. Select exactly one as the primary
+   research contribution; treat the others as baselines, fixed modules,
+   or oracle components.
+
+9. Operationalize "VLA is necessary." Under matched observations,
+   training data, and inference budgets, the joint VLA must provide a
+   stable gain over the strongest modular baseline on held-out
+   semantic-action compositions. Report safe task success, obligation
+   violations, unnecessary refusals/questions, latency, and compute.
+   A gain that disappears after decoded-action rollout verification
+   does not justify a VLA claim.
+
+10. Use primary sources and verify every entry in the novelty matrix.
+    Include paper/version date, exact capability, evaluation setting,
+    and code/data availability. Separate explicit evidence from
+    inference, and mark unverified claims. Search through November 2026.
+
+11. Treat the examples in this brief as hypotheses, not endorsed task
+    choices. Reject any task whose safety requirement can be completely
+    compiled into a fixed numeric constraint and solved by the modular
+    baseline without loss of generalization.
