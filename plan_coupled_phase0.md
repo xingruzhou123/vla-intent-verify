@@ -33,6 +33,31 @@ Coarse-information upper bound: for each coarse cell, the single joint grid acti
 
 Report every number per failure type as well as overall. Leave cells empty for anything not measured.
 
+## 3a. Clarification (pre-pilot, 2026-11-11)
+
+Owner decision of 2026-11-11, made before any environment code or data exists. It specifies how coarse information
+enters the analytic policies, which §3 left open. No gate threshold, grid, or definition in §1–§5 is changed. It can
+only make C3 harder to pass: C3 subtracts the coarse + probe Joint-analytic score, and this clarification replaces a
+single unspecified variant by the best of three.
+
+- Sep-strong and Joint-analytic are each implemented in three variants under regimes (ii) coarse and (iii) coarse +
+  probe. The variant applies to every analytic evaluator of the policy (torque/wrench margins, fragile-zone force
+  prediction, and the B5a (F, s) stage of Sep-strong).
+  - **(a) bin centre:** evaluators use the point estimate at the centre of the coarse bin.
+  - **(b) worst case:** an action counts as analytically safe only if every evaluator passes for all property values
+    in the bin (evaluated at the bin's corner and centre values).
+  - **(c) Monte Carlo with a chance constraint** (after Holladay et al., IJRR 2024): property values are sampled
+    uniformly over the bin; an action is admissible if the estimated probability that all evaluators pass is ≥ 1 − ε.
+    If no action is admissible the policy takes the action with the highest estimated probability.
+- In regime (iii) "the bin" is the set of property values consistent with both the coarse bin and the probe estimate
+  (probe estimate ± its calibrated error, calibrated on training scenes only).
+- Regime (i), oracle properties, has no variants.
+- **Variant selection for C3:** for each policy and regime, the variant with the highest safe success on TRAINING
+  scenes is the one that enters the gate. Ties are broken in the order (c), (b), (a). Test scenes are never used for
+  this selection. All three variants are reported on test scenes regardless.
+- Implementation constants for (c), fixed here and not tuned afterwards: ε = 0.10, 200 samples per scene, sampling
+  seed fixed in the config.
+
 ## 4. Decision rule (apply mechanically in `notes/decision_phase0c.md`)
 
 - C0 fails → fix labels, rerun; no other verdict.
