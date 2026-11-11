@@ -4,6 +4,11 @@
 **Status:** paper study and gate design only. Nothing was built, collected, trained or run. No number in this file was
 measured in this project; every number is cited from the paper named next to it.
 
+> **Correction, 2026-11-11 (later the same day).** The ManiPhysicsBench figure "SR 70.8 % → 38.9 %" used in §0, §2.1,
+> §3 and §6 is confounded: the retrained model differs from the public checkpoint in data mixture, LoRA and a
+> re-initialised action model, and the paper says the comparison does not isolate the effect of the safety labels.
+> ShieldVLA and ConflictVLA-Bench (§2.7) have since been read in full. See `notes/phase0_vla_native.md` §1.
+
 This single file holds all six Phase-0 deliverables of `plan.md` (the plan names `notes/novelty_matrix.md` for the
 matrix; the owner asked for one file, so the matrix is §2 here).
 
