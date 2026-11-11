@@ -24,7 +24,7 @@ So the open space is the *measurement* (is coupling prevalent, do analytic model
 information + probing), not the problem statement. Whether there is anything for a learned method is exactly what
 gates C1–C3 decide; this note does not argue that there is.
 
-Limits of this answer are in the last section. It rests on twelve sources (eleven papers, one documentation page),
+Limits of this answer are in the last section. It rests on fifteen sources (fourteen papers, one documentation page),
 not a systematic review.
 
 ## How the sources were read
@@ -38,7 +38,7 @@ end to end. Statements of the form "does not mention X" mean a full-text keyword
 
 | Source | What is chosen jointly | Physical model | Properties assumed | Not covered |
 |---|---|---|---|---|
-| Holladay, Lozano-Pérez, Rodriguez, *Robust Planning for Multi-stage Forceful Manipulation*, arXiv 2208.00319v2 (IJRR) | Strategy (action sequence, fixturing method), grasp pose, robot configurations, trajectories, inside a TAMP planner (PDDLStream) | Quasi-static. "Forceful kinematic chain" constraint: joint torque limits and frictional stability of each grasp/contact via limit-surface (ellipsoid) models. Collision-free trajectory tests for arm and for objects | Geometry, poses, mass, COM and friction known; in the robust variant, replaced by ranges | Inertial loads during transport; fragile-contact damage; hidden properties beyond a given range |
+| Holladay, Lozano-Pérez, Rodriguez, *Robust Planning for Multi-stage Forceful Manipulation*, *IJRR* 43(3):330–353, 2024 (arXiv 2208.00319v2 read) | Strategy (action sequence, fixturing method), grasp pose, robot configurations, trajectories, inside a TAMP planner (PDDLStream) | Quasi-static. "Forceful kinematic chain" constraint: joint torque limits and frictional stability of each grasp/contact via limit-surface (ellipsoid) models. Collision-free trajectory tests for arm and for objects | Geometry, poses, mass, COM and friction known; in the robust variant, replaced by ranges | Inertial loads during transport; fragile-contact damage; hidden properties beyond a given range |
 | Holladay, Lozano-Pérez, Rodriguez, *Planning for Multi-stage Forceful Manipulation*, arXiv 2101.02679 (ICRA 2021) | Conference version of the above (abstract and intro read only) | Same | Same, no robustness | Same |
 | Ichnowski et al., *GOMP: Grasp-Optimized Motion Planning for Bin Picking*, arXiv 2003.02401 | Grasp (from a candidate set, plus the free rotation about the grasp axis) and the time-minimal trajectory, in one SQP | Robot dynamics limits and obstacle avoidance | Candidate grasps from a grasp planner (Dex-Net) | No constraint on the held object: GOMP-FIT reports GOMP motions spilling up to 90 % of contents |
 | Ichnowski et al., *GOMP-FIT: Grasp-Optimized Motion Planning for Fast Inertial Transport*, arXiv 2110.15326v2 (ICRA 2022) | Grasp DOF and trajectory, with end-effector acceleration constraints | Inertial: acceleration direction aligned with container normal (open-top), acceleration norm ≤ a_max (fragile, 2 g in the experiments), obstacles | Tilt tolerance and a_max given per object; conservative acceleration limits from torque limits and transported mass | Grasp-point-dependent torque about the grasp axis; friction-limited slip model; unknown properties |
@@ -70,10 +70,26 @@ Points that matter for Phase 0-C:
 
 Mentioned inside the opened papers but **not opened by me**, so not relied on: Bernheisel and Lynch (Waiter's Problem,
 stable transport of assemblies under inertial and gravity forces), Pham and Pham (time parameterisation within
-suction-contact stability), Lee and Kim (online payload-parameter estimation feeding trajectory generation for aerial
-manipulators), Luo and Hauser (robust trajectory optimisation under frictional contact). The last two are the closest
-pointers to "hidden payload + trajectory" on the classical side and should be read before any novelty claim is written
-down. I also opened no dedicated regrasp-planning paper beyond Chen et al. and Feng et al.
+suction-contact stability). I also opened no dedicated regrasp-planning paper beyond Chen et al. and Feng et al.
+
+### 1a. Hidden-payload trajectory papers (added 2026-11-11, second pass)
+
+| Source | What it does | Hidden quantity | How the hidden quantity is handled | Not covered |
+|---|---|---|---|---|
+| Luo and Hauser, *Robust Trajectory Optimization Under Frictional Contact with Iterative Learning*, RSS XI (2015) proceedings PDF | Time-scaling (speed profile) along a **fixed** geometric path so that an object carried on a tray does not slip — the "waiter" task with one block and a two-block stack; also a simulated legged example | Friction coefficient; the paper also lists contact-point position, calibration and object COM as constant-parameter errors, plus execution (acceleration tracking) error | Robust optimisation with confidence intervals on the uncertain parameters as margins; intervals are updated from execution feedback — binary success/failure drives a bisection on the friction coefficient, measured tracking error updates the acceleration interval — until execution succeeds, "within a handful of iterations" | Path is fixed (no trajectory-shape choice); nonprehensile, so no grasp point, wrist orientation or grip force; no obstacles for the carried object; no fragile contact; needs repeated executions of the same task |
+| Lee, Kim, Kim, *Control of an Aerial Manipulator using On-line Parameter Estimator for an Unknown Payload*, arXiv 1601.02204v1 | Online estimation of an unknown payload's mass parameters from the aerial manipulator's dynamics, fed to a passivity-based controller | Payload mass | Adaptive estimation during flight | Control, not planning: no grasp or path selection, no slip or damage model |
+
+Caveat on the second row: the paper GOMP-FIT cites is Lee and Kim, "Constraint-based cooperative control of multiple
+aerial manipulators for handling an unknown payload" (IEEE Trans. Industrial Informatics 13(6), 2017). I found no open
+copy of that one and read the same group's single-vehicle arXiv paper instead (abstract and introduction only). The
+TII paper itself remains unopened.
+
+Luo and Hauser is the important one. It is the classical precedent for exactly the F × s half of this project under
+a hidden friction coefficient: speed along a path is chosen robustly against an interval on μ, and the interval is
+tightened from execution outcomes. Its introduction also states the premise behind C2 in plain words — that precise
+models of inertial parameters and friction are impractical to obtain and that the resulting errors make objects
+"slip, tip, or fall". What it does not do is choose among grasps or paths, and its learning loop needs several
+executions of the same task rather than one probe before a single attempt.
 
 ## 2. Learning-side precedents (hidden properties, task-dependent grasps)
 
@@ -101,7 +117,7 @@ Reading across the four:
   (SafeVLA-Bench), placement instability (SafeStage FSH, SafeManip Release Stability). SafeVLA-Bench's Figure 2 even
   names "scene interaction via the held object". The plan's six failure types are therefore not new categories.
   Fragile-zone damage as a local contact-force/impulse threshold on specific geoms is the one type none of the four
-  scores directly.
+  scores directly; OopsieVerse does (§3a below).
 - **None attributes a violation to a decision.** They report that a slip or a contact happened, not whether a
   different grasp point, orientation, path, speed or force from the same state would have avoided it, and not whether
   the choices interact. There is no branch-from-the-same-state design in any of them.
@@ -116,10 +132,48 @@ Reading across the four:
   them can say whether the safety gap they measure would survive a competent classical baseline — the question
   Phase 1 answered negatively for F × s and that C2/C3 ask again here.
 
-Other safety benchmarks named in these papers' comparison tables (OopsieVerse, HazardArena, VLA-Arena, SafeLIBERO,
-LIBERO-Safety, ForesightSafety-VLA, SoftVTBench, SENTINEL) were **not opened for this note**. OopsieVerse is described
-by SafeVLA-Bench and ManiGuard as damage-simulation based with hand-set per-object damage parameters; it is the most
-likely place for an overlap with fragile-zone damage and should be read before a paper claim.
+Other safety benchmarks named in these papers' comparison tables (HazardArena, VLA-Arena, SafeLIBERO,
+LIBERO-Safety, ForesightSafety-VLA, SoftVTBench, SENTINEL) were **not opened for this note**.
+
+### 3a. OopsieVerse (added 2026-11-11, second pass)
+
+Balaji, Bahety, et al., *OopsieVerse: A Safety Benchmark with Damage-Aware Simulation for Robot Manipulation*,
+arXiv 2606.31993v1.
+
+- **What it is.** DamageSim, a plugin that turns simulator state into a per-object (optionally per-link) "health"
+  value, instantiated in OmniGibson and RoboCasa/MuJoCo, plus OopsieBench, 32 household tasks. Used for teleoperation
+  feedback, damage-filtered imitation learning, RL, VLA benchmarking and a sim-to-real study on a Panda.
+- **Damage model.** Mechanical damage is computed per link at every physics step from the contact forces on the link,
+  decomposed into components parallel and orthogonal to the link's acceleration (to separate impact from
+  compression/tension), compared with a per-object threshold and multiplied by a per-object scaling. The appendix
+  table lists the parameters per object (e.g. threshold 15 for a wineglass against a default of 30). Link-specific
+  overrides are supported. The limitations paragraph says the parameters need manual annotation per link/object.
+- **Overlap with Phase 0-C.** This is fragile-zone damage: a local, link-level contact-force threshold with
+  accumulated excess. Tasks include delicate-object grasping (crushing an egg) and "delicate object grasping +
+  transport". So the plan's fragile-zone label is not a new damage definition, and my statement in the first pass
+  that no benchmark scores it was true only of the four I had opened.
+- **What it does not do.** Grasp point, wrist orientation, path and speed are not controlled factors; damage is
+  scored on whatever the teleoperator or policy did. Mass, COM and friction are not varied or hidden (no occurrence of
+  "mass" or "friction" in the text). Evaluated policies are imitation/RL policies and VLAs; there is no classical
+  planner reference. Damage thresholds are known constants of the environment, not something the policy must infer.
+
+### 3b. Do the second-pass papers change the C2 or C3 novelty claim?
+
+- **C2 (analytic joint evaluator breaks in the coupled regime): narrowed, not removed.** That analytic friction and
+  inertia models are wrong enough to cause slip in fast transport is stated outright by Luo and Hauser and is the
+  reason their method exists. So a C2 pass could not be presented as discovering that analytic models are imperfect.
+  What remains without precedent in what I read is a measured gap, per failure type, for a *joint* evaluator over
+  grasp point × orientation × path × speed × force with oracle properties. OopsieVerse does not touch C2: it has no
+  analytic predictor at all.
+- **C3 (gap remains after coarse information + probing): narrowed, and the comparison it implies gets stricter.**
+  Luo and Hauser show that for speed along a fixed path a classical method closes the hidden-friction gap by robust
+  margins plus a few executions. A C3 pass would therefore have to be read as "one lift-and-hold probe plus robust
+  analytic planning is not enough in a single attempt when grasp and path are also free", not as "classical methods
+  cannot handle hidden properties". If repeated attempts on the same object were allowed, their iterative interval
+  learning would be the baseline to beat, and Phase 0-C does not include it. OopsieVerse does not touch C3 either.
+- **Neither paper benchmarks or solves the coupled problem.** The answer at the top of this note stands, with two
+  corrections: fragile-zone damage scoring already exists (OopsieVerse), and hidden-friction speed selection with
+  learning from execution already exists (Luo and Hauser).
 
 ## 4. What this implies for Phase 0-C (observations only; nothing in the plan is changed)
 
@@ -129,32 +183,34 @@ likely place for an overlap with fragile-zone damage and should be read before a
 - A positive C1 would re-measure something Holladay et al. already demonstrate qualitatively (choices interact). Its
   value would be the prevalence number in unselected generated scenes, not the existence of coupling.
 - The parts with no precedent in what I read are C2 (accuracy of a quasi-static joint evaluator in the coupled,
-  dynamic regime) and C3 (residual gap after coarse information + probe).
+  dynamic regime) and C3 (residual gap after coarse information + probe), both in the narrowed form of §3b.
 - **One open design point for the owner.** The plan says Joint-analytic runs under "coarse properties" but does not say
   how a coarse bin enters the evaluators. The classical options are (a) a point estimate per bin (bin centre),
-  (b) worst case over the bin, (c) Holladay-style expected success by Monte Carlo over the bin. My recommendation is
+  (b) worst case over the bin, (c) Holladay-style expected success by Monte Carlo over the bin. (Decided by the owner on 2026-11-11: all three are
+  implemented and the best on training scenes enters C3; see plan_coupled_phase0.md §3a.) My recommendation was
   (c), because it is the published classical method and a weaker choice would make C3 easier to pass for the wrong
   reason. This affects a gate, so I have not decided it; it needs to be fixed before §3 is run.
 
 ## 5. Limits of this note
 
-- Twelve sources (eleven papers, one documentation page), chosen from the names in the task plus a few searches.
+- Fifteen sources (fourteen papers, one documentation page), chosen from the names in the task plus a few searches.
   Not a systematic review.
 - Each paper was read in part (see "How the sources were read").
 - Not opened: any classical regrasp-planning paper other than Chen et al.; any task-oriented-grasping paper other than
-  Fang et al.; Bernheisel and Lynch; Pham and Pham; Lee and Kim; Luo and Hauser; OopsieVerse and the other benchmarks
-  listed at the end of §3; any 2025–2026 TAMP-with-dynamics or payload-aware planning work. A paper in one of these
+  Fang et al.; Bernheisel and Lynch; Pham and Pham; the Lee and Kim TII 2017 paper; the Autonomous Robots 2017 journal
+  version of Luo and Hauser; the benchmarks listed at the end of §3; any 2025–2026 TAMP-with-dynamics or payload-aware planning work. A paper in one of these
   groups could contain the combination I say is missing.
-- Citation detail: the task text gives Holladay et al. as IJRR 2023. The arXiv v2 I read is dated 2023-11-20 and is
-  typeset as an IJRR article with a 2023 copyright line; a search result listed the print issue as IJRR 43(3), 2024.
-  I did not open the journal page to confirm.
+- Citation detail: Holladay et al. is IJRR 43(3):330–353, print March 2024, online December 2023, DOI
+  10.1177/02783649231198560 (Crossref record, checked 2026-11-11). The task text's "IJRR 2023" is the online year.
+  I read the arXiv v2, not the journal PDF.
 - Venues: IROS 2018 for Chen et al. is stated in the PDF. ICRA 2021 (Holladay et al., conference version), ICRA 2022
-  (GOMP-FIT) and ICRA 2020 (Feng et al.) come from search results, not from the PDFs.
+  (GOMP-FIT) and ICRA 2020 (Feng et al.) come from search results, not from the PDFs
+  (ICRA 2021 is also in the Crossref record).
 - MoveIt is cited from its online tutorial via an automated page summary, not from a paper.
 
 ## Sources opened
 
-- arXiv 2208.00319v2 — Holladay, Lozano-Pérez, Rodriguez. Robust Planning for Multi-stage Forceful Manipulation.
+- Holladay, Lozano-Pérez, Rodriguez. Robust Planning for Multi-stage Forceful Manipulation. IJRR 43(3):330–353, 2024. Read as arXiv 2208.00319v2.
 - arXiv 2101.02679 — Holladay, Lozano-Pérez, Rodriguez. Planning for Multi-stage Forceful Manipulation.
 - arXiv 2003.02401v1 — Ichnowski, Danielczuk, Xu, Satish, Goldberg. GOMP: Grasp-Optimized Motion Planning for Bin Picking.
 - arXiv 2110.15326v2 — Ichnowski, Avigal, Liu, Goldberg. GOMP-FIT: Grasp-Optimized Motion Planning for Fast Inertial Transport.
@@ -166,3 +222,6 @@ likely place for an overlap with fragile-zone damage and should be read before a
 - arXiv 2608.17386v1 — Peng, Wang, Zhan, et al. ManiGuard: A Benchmark and Data Suite for Specification-Grounded Safety Evaluation and Improvement of Robotic Manipulation.
 - arXiv 2609.21223v1 — Luo, Zhang, Wang, Jiang. SafeStage: Evaluating Safety Before, During, and After Vision-Language-Conditioned Robot Manipulation.
 - MoveIt documentation, "Planning Scene ROS API" tutorial, https://moveit.picknik.ai/main/doc/examples/planning_scene_ros_api/planning_scene_ros_api_tutorial.html
+- arXiv 2606.31993v1 — Balaji, Bahety, Ambatipudi, Lam, Xu, Martín-Martín. OopsieVerse: A Safety Benchmark with Damage-Aware Simulation for Robot Manipulation.
+- Luo, Hauser. Robust Trajectory Optimization Under Frictional Contact with Iterative Learning. RSS XI, 2015, https://roboticsproceedings.org/rss11/p14.pdf
+- arXiv 1601.02204v1 — Lee, Kim, Kim. Control of an Aerial Manipulator using On-line Parameter Estimator for an Unknown Payload.

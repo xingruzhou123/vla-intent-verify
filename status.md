@@ -109,5 +109,6 @@ Code written for these items stays in the repo but is not extended. Do not delet
 - [ ] Pilot: 6 scenes
 - [ ] Full run: gates C0–C3; verdict in notes/decision_phase0c.md
 
+| 2026-11-11 | Owner decisions: plan §3a clarification committed (three coarse-information variants; C3 uses the best on training scenes; no threshold change). Novelty note second pass: OopsieVerse, Luo & Hauser (RSS 2015) and Lee et al. opened; Holladay citation fixed to IJRR 43(3), 2024. C2/C3 claims narrowed, not removed (note §3b). |
 | 2026-11-11 | C0 novelty note written (notes/novelty_coupled.md, 12 sources opened): coupled grasp–trajectory safety under hidden properties is not solved or benchmarked as stated; joint grasp + trajectory planning with known/range-bounded parameters is classical. Open owner decision: how a coarse bin enters Joint-analytic (point estimate / worst case / Monte Carlo over the bin). §1–§2 not started. |
 | 2026-11-11 | Opened Phase 0-C: coupled grasp–trajectory safety; F × s closure scoped narrowly |
