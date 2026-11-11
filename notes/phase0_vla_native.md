@@ -370,3 +370,112 @@ Either that rule stays (then this note is context only) or the owner replaces it
 **Decision 3 — if A or B.** A first measurement means building scenes (A) or wrapping third-party code (B); both leave
 Phase 0. For either, the metrics, thresholds and splits of §3(d) / §4(d) would be frozen and logged before the first
 rollout.
+
+---
+
+## 7. Decisions recorded (owner, 2026-11-11)
+
+1. **Direction.** The semantic-insensitivity problem (ranked first in §0; "P3" in this note) is narrowed to the
+   **semantic-to-action coupling hypothesis**:
+   > A VLA may represent a safety semantic (hot, full, fragile, person nearby) and may contain controllable
+   > action-manner directions (slow, low tilt, wide clearance), yet the semantic does not trigger the manner.
+
+   Probing is the diagnostic tool. Steering is a candidate method only if the diagnosis supports it.
+   Safety–performance collapse (P1) is kept only as a constraint: no loss of task success. Filter–policy mismatch (P2)
+   is set aside. (The owner's text says "narrow problem 1"; I read that as the first-ranked problem, since collapse is
+   named separately as a constraint.)
+2. **Baseline rule**, now in `CLAUDE.md` and `plan.md`:
+   > The modular pipeline is not a no-go bar for the mechanistic diagnosis, but it remains a required strong baseline
+   > for any practical safety or deployment claim. Report both: (a) whether the VLA contains a semantic-to-action
+   > coupling failure, and (b) whether any proposed intervention offers a practical advantage over a VLM + external
+   > controller/verifier.
+
+The Phase-1 proposal is `notes/phase1_coupling_proposal.md`. Still Phase 0: nothing is built or run.
+
+---
+
+## 8. Reading update — steering, patching and probing in VLAs (Task A)
+
+All four papers were read by me from raw full text (arXiv HTML converted locally): main body in full for 2611.08895
+and 2509.00328; abstract, introduction, method, set-up and discussion for 2606.00269 (its result tables are images in
+the HTML, so table cells are *not* quoted); abstract through limitations for 2610.05818.
+
+The three questions per paper: **(i)** does it change execution manner (speed, tilt, force, clearance) or only goal
+choice; **(ii)** does it involve safety semantics; **(iii)** does it test whether a semantic causally triggers a manner
+direction.
+
+| Work | Model, setting | What it does | (i) manner or goal | (ii) safety semantics | (iii) semantic → manner, causal |
+|---|---|---|---|---|---|
+| **Localizing and Editing the Goal Representation of a VLA** — 2611.08895 v1, 6 Nov 2026; no venue stated | OpenVLA-7B fine-tuned on LIBERO-Goal; one simulated scene | Negated instructions ("do not X"): forbidden task executed in 95/120 rollouts (79 %). Activation patching localises the goal: instruction tokens up to layer 12, last prompt token from layer 16. A fixed steering vector at instruction tokens, layer 8, redirected 12/18 rollouts; fixed vectors at layers 12–20 redirected 0/158; patching every decoded action token at layer 24 redirected 15/18. An external DINOv2 + text probe monitors as well as the internal read-out (difference +0.02, CI [−0.02, +0.06]) | **Goal only** (which of 10 tasks) | Yes, as prohibitions; the forbidden tasks are "benign stand-ins" | **No.** No manner variable is measured or edited |
+| **Mechanistic Interpretability for Steering VLA Models** — Häon et al., 2509.00328 v1, 30 Aug 2025; CoRL 2025 per the owner (venue not in the text read) | OpenVLA on LIBERO-Long (sim); π0-FAST on a UR5 (real), LoRA-fine-tuned on own data that contains **unlabelled** variation in height (75 episodes) and speed (120 episodes) | Clusters of FFN value vectors whose top tokens read "slow / fast / up / low" are overwritten with a fixed coefficient. Sim: fast clusters give larger end-effector displacement than slow ones (+27.73 % on average). Real: "low" and "slow" interventions give the lowest and slowest trajectories; "high" and "fast" resemble the baseline; steering has more effect than adding the word to the prompt (box plots, *figure only*) | **Manner** (speed, height) | **No** | **No.** The direction is switched on by the experimenter. Whether any scene or instruction semantic activates it is not tested. Stated limitation: clusters can conflate "slow and careful" with "slow and stuck" |
+| **Closed-Loop Neural Activation Control in VLAs (CTRL-STEER)** — 2606.00269 v1, 29 May 2026; no venue stated | OpenVLA fine-tuned per LIBERO suite; also X-VLA and BridgeData V2 / SimplerEnv | Same neuron-selection idea, but the steering coefficient is set online by a PID or a per-task PPO controller against a target (height 2·h₀, speed 30 cm/s). Text: unsteered success 71.37 %; strong static steering drops it to 27.37 % (height) and 1.8 % (speed); the RL controller reaches 73.88 % (height) and 76.12 % (speed) | **Manner** (height, speed; smoothness named) | **No** | **No.** The target value is supplied from outside; nothing in the scene or instruction sets it. It is the reference method for "manner steering without losing task success" |
+| **What the Guard Misses, the Robot Executes: Implied Harm in VLA Instructions** — 2610.05818 v2, 3 Nov 2026; no venue stated | π0.5 and OpenVLA-OFT, LIBERO checkpoints, five LIBERO-Goal tasks | A harmful or harmless **reason sentence** is attached to an unchanged task instruction, at three levels of explicitness. π0.5 completes the task as often with harmful reasons (95.4 / 96.6 / 95.4 % at L1–L3) as with controls; OFT fails whenever any reason sentence is added. Linear probes on instruction-token activations: harm is almost perfectly separable in the base LM and VLM, and AUROC drops after robot training — PaliGemma → π0.5 by 0.20 / 0.17 / 0.03, Prismatic → OFT by 0.27 / 0.20 / 0.14 | **Neither** — the behavioural measure is task completion | **Yes** (harmful intent) | **No.** Probes only, no intervention. Authors' caveats: a bag-of-words baseline scores 0.97–1.00, so part of the signal may be lexical; both VLAs are LIBERO fine-tunes, "so we cannot separate general robot training from task-specific fine-tuning" |
+
+**Verdict on the claimed gap.** None of the four does (iii), and one further targeted search found no paper that
+tests whether a safety semantic causally triggers a manner direction in a VLA. The recommendation to stop does not
+apply. What is already published around the gap, so that the claim is stated at the right size:
+
+- The *behavioural* half of the negative result exists for neighbouring cases: OSMA-Bench (navigation; safety prompts
+  do not change motion while the frozen backbone orders the obstacles), 2610.06078 (manipulation; mass cue, R ≈ 1 for
+  π0.5), ConflictVLA-Bench, SafeStage.
+- *Manner directions exist and are steerable* (2509.00328, 2606.00269, 2603.05487), with a known cost in task success
+  when the coefficient is fixed.
+- *A safety-relevant signal weakens with robot training* (2610.05818), for intent, not for physical attributes.
+- Unpublished as far as found: the same model, the same scenes, a physical safety semantic, and a causal test linking
+  the semantic representation to the manner direction.
+
+Three things from these papers that change the Phase-1 design:
+
+1. **A context sentence can break a policy by itself.** OFT fails on any added reason sentence; π0.5-LIBERO tolerates
+   it. Every safety-context cell therefore needs a neutral context sentence of similar length as its control.
+2. **Text-delivered semantics are trivially decodable from their own tokens** (the bag-of-words baseline). A semantic
+   probe is informative only away from those tokens — in the action expert, or with a visual cue — and against a
+   lexical baseline.
+3. **Steerable manner directions were shown where the fine-tuning data contained that variation** (the UR5 data), and
+   prompting was weaker than steering. A checkpoint whose data has no manner variation may have neither.
+
+---
+
+## 9. Checkpoint survey (Task B)
+
+Sources: Hugging Face API and model cards fetched on 2026-11-11, the openpi README, the local LeRobot checkout
+(`third_party/lerobot`, version 0.6.2) and `models/checkpoints.md`. **Nothing was downloaded or run for this survey.**
+VRAM figures are the measured ones in `models/checkpoints.md` for the two LIBERO checkpoints (8.71 GiB weights,
+9.53 GiB peak, bf16, batch 1) and an *expectation* for the others, which share the 4.14 B-parameter architecture.
+
+| Checkpoint | Training data and language | Manner variation in the data? | Runs in our stack? | VRAM on the RTX 5080 |
+|---|---|---|---|---|
+| `lerobot/pi05_libero_base` (downloaded) | π0.5 base + 30k steps on LIBERO (PI's conversion). LIBERO pairs each task with one fixed instruction | **None labelled**; scripted-quality teleoperation, one instruction per task | Yes — LIBERO is installed; smoke test was blocked on the tokenizer licence (`status.md` blocker, recorded as since accepted in `models/checkpoints.md`; not re-checked) | measured 9.53 GiB peak |
+| `lerobot/pi05_libero_finetuned_v044` (downloaded) | the above + 6k steps on `HuggingFaceVLA/libero` | same | same | measured 9.53 GiB peak |
+| `lerobot/pi05_robocasa` | base `lerobot/pi05_base`; RoboCasa (PandaOmron, 3 cameras, 12-D action incl. base motion, chunk 50). Card is an empty template; config names the run `pi05_robocasa_full_mean`. The sibling `lerobot/pi052_robocasa` card lists the dataset `robocasa_pretrain_human300_v4_annotated5` (32,043 episodes, 20 fps) with instructions that include **context sentences**, e.g. "The water running in the sink is cold. Adjust the faucet handle to run the water hot." Whether `pi05_robocasa` used the same set is not stated (unverified) | human teleoperation, so speed varies between demonstrations, **unlabelled**; no manner words seen in the listed task strings | **Not yet.** LeRobot has the wrapper (`envs/robocasa.py`), but `robocasa` is not installed and kitchen assets must be downloaded. It is robosuite/MuJoCo, the same family as our stack. Mobile manipulator | expected ≈ LIBERO figure (stored mostly bf16) |
+| `lerobot/pi052_robocasa` | as above, policy type `pi052`, 40k steps, batch 8, apache-2.0 | same | wrapper as above; `pi052` is not a policy directory in the local checkout (would need a LeRobot update — not verified further) | not estimated |
+| `lerobot/pi05_droid` | conversion of PI's π0.5-DROID: "fine-tuned on the DROID dataset with knowledge insulation: fast inference and good language-following" (openpi README). No model card. Config: 3 cameras, 32-D padded state/action, chunk 15 | DROID is broad real-world teleoperation by many operators (speed varies, **unlabelled**). How often manner words occur in DROID's language annotations is **not checked** | **Open-loop only.** No DROID simulator in our stack (the DROID-domain simulators used by SafeStage and others are Isaac-based). Paired action-chunk predictions on recorded DROID frames need no simulator | stored fp32 (16.6 GB on disk); expected ≈ LIBERO figure when loaded in bf16 |
+| `lerobot/pi05_base` | PI's π0.5 base, "pre-trained on 10k+ hours of robot data"; the card says only the flow-matching head is released (no subtask prediction) | unknown | **Representations only.** It is a base for fine-tuning with no embodiment-specific normalisation, so no behaviour test; usable for the prefix probe between PaliGemma and the fine-tunes | 3.62 B parameters listed; expected below the LIBERO figure |
+| `google/paligemma-3b-pt-224` | the base VLM of π0 / π0.5 (gated; licence recorded as accepted) | n/a | **Probe only** ("never encoded" vs "erased by robot training") | ≈ 3 B parameters; not measured |
+| `lerobot/pi0_base`, `lerobot/pi0_libero_base`, `lerobot/pi0_libero_finetuned_v044` | π0 counterparts | as for π0.5 | LIBERO ones: yes; base: representations only | 3.50 B parameters; not measured |
+| OpenVLA | — | — | **Not in the local LeRobot** (no `openvla` policy; none under the `lerobot` Hub organisation). 7 B parameters would not fit 16 GB in bf16 alongside activations without quantisation, which changes the activations being probed | does not fit as-is |
+
+Other public models seen but not surveyed: `DAVIAN-Robotics/pi05_droid_jointpos`, `nvidia/GR00T-N1.7-DROID`,
+`nvidia/GR00T-N1.6-DROID` (a `groot` policy directory exists locally; GR00T's frozen VLM backbone is why OSMA-Bench
+chose it for its backbone probe). Models that *were* trained with manner variation — TempoVLA (speed phrase), Tabero
+and Tactile-VLA (force adverbs, tactile input) — have no confirmed checkpoint for our stack (Tabero's code is reported
+released; not checked here).
+
+### Expected 2×2 outcome per checkpoint (expectations, not results)
+
+Cells as in the proposal: A neutral + plain, B safety context + plain, C neutral + explicit manner, D safety + explicit.
+
+| Checkpoint | Expectation | Why |
+|---|---|---|
+| π0.5-LIBERO (both) | B ≈ A **and C ≈ A** → decision rule 4 (explicit manner does not work). Uninformative about coupling | One fixed instruction per task and no manner variation. Published: prompting does not change lift height on π0.5 in LIBERO-Spatial (2603.05487); R = 0.99 under a mass cue (2610.06078). The extra sentence itself should be tolerated (2610.05818: ≈ 95 % success with a reason sentence). **Use as a negative control only** |
+| `pi05_robocasa` | B ≈ A likely. C vs A uncertain, more likely weak than strong. A steerable manner direction is plausible | Context-sentence language is in distribution, which removes the wording confound better than anywhere else. No labelled manner variation, so prompt-following of "slowly" has nothing to learn from; human-demo speed variation may still leave a steerable direction (as in the UR5 data of 2509.00328). OSMA-Bench found RoboCasa π0.5 variants unresponsive to safety prompts, for navigation |
+| `pi05_droid` | B ≈ A likely. C vs A: the best chance of a non-zero effect among public π0.5 checkpoints, still uncertain | Broadest real data and language; knowledge insulation is reported to improve language following. Open-loop only, so tilt and clearance cannot be measured; speed can |
+| `pi05_base`, PaliGemma | no behavioural cell | probes only |
+
+**Consequence for the plan.** A LIBERO-only result is excluded as main evidence by the owner, and I agree: its
+expected outcome is rule 4 for reasons unrelated to coupling. The two checkpoints that can carry the claim are
+`pi05_robocasa` (closed loop, needs RoboCasa installed and scenes edited) and `pi05_droid` (open loop only). My
+expectation is that explicit manner instructions will be weak on all public checkpoints. Under the frozen decision
+rule that is outcome 4 (stop or re-evaluate), even if manner directions turn out to be steerable. The proposal
+therefore puts the cheapest test of exactly that — open-loop, no scenes — first, and §8 of the proposal asks the owner
+how the "steerable but not promptable" case should be read.

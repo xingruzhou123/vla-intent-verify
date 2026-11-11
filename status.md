@@ -2,9 +2,10 @@
 
 **Branch:** `semantic-obligations` · **Active plan:** `plan.md` (Phase 0 only) · **Brief:** `notes/new_direction_brief.md`
 **Last updated:** 2026-11-11
-**Current phase:** **Phase 0 — novelty and necessity check.** No implementation, no data collection, no fine-tuning.
-**Next decision (owner):** after the Phase-0 deliverables — does a task with real action–semantic coupling pass the
-design review for Gate 0, and is Gate 0 to be run? Until then nothing is built.
+**Current phase:** **Phase 0.** Direction narrowed to the semantic-to-action coupling hypothesis (owner, 2026-11-11). No scene building, no running models, no fine-tuning.
+**Next decision (owner):** confirm or amend `notes/phase1_coupling_proposal.md` (§8 open points: the
+"steerable but not promptable" case, thresholds, the two-checkpoint requirement, person-nearby semantic) and decide
+whether Phase 1 stage S0 (open-loop, no scenes) may start. Until then nothing is built or run.
 
 ---
 
@@ -35,8 +36,10 @@ Not done and not planned: the 50-branch human audit (cancelled, resumable), the 
 
 ## 3. Blockers
 
-- [ ] Owner decision on `notes/phase0_vla_native.md` §6 (P3 / P2 / neither; whether the Gate-0 rule in CLAUDE.md and plan.md is replaced by the VLA-native framing).
-- [ ] Owner decision on `notes/phase0_semantic.md` §7 (close / Gate-0 stage A on T1 / reframe without the VLA claim). Nothing is built until then.
+- [x] Owner decision on `notes/phase0_vla_native.md` §6: semantic-to-action coupling; baseline rule replaced (2026-11-11).
+- [ ] Owner confirmation of `notes/phase1_coupling_proposal.md` (thresholds and §8 open points) and go-ahead for stage S0.
+- [ ] `robocasa` is not installed and its assets are not downloaded; no DROID simulator in the stack (S2 on RoboCasa needs the first; the DROID checkpoint is open loop only).
+- [x] Owner decision on `notes/phase0_semantic.md` §7: superseded by the VLA-native framing (2026-11-11).
 - [ ] CLEAR manuscript is not in the repo and no public version was found; the CLEAR row and boundary table are unverified against the paper.
 - [ ] PaliGemma tokenizer licence (gated on Hugging Face) — only matters once π0.5 rollouts are needed; not a Phase-0 blocker.
 - [x] Repo cleanup done 2026-11-03 per owner decisions (`notes/cleanup_proposal.md` §5); both raw sweeps kept.
@@ -55,6 +58,7 @@ Not done and not planned: the 50-branch human audit (cancelled, resumable), the 
 
 | Date | Entry |
 |---|---|
+| 2026-11-11 | Owner decisions recorded: direction = semantic-to-action coupling hypothesis; baseline rule replaces the Gate-0 rule in `CLAUDE.md` and `plan.md`. Reading update (`notes/phase0_vla_native.md` §8): 2611.08895, 2509.00328, 2606.00269, 2610.05818 read from raw full text; none tests whether a safety semantic causally triggers a manner direction, so the claimed gap stands. Checkpoint survey (§9): `pi05_libero_*` usable only as negative control; `lerobot/pi05_robocasa` (closed loop, RoboCasa not installed) and `lerobot/pi05_droid` (open loop only) are the candidates; OpenVLA not in the stack. `notes/phase1_coupling_proposal.md` written, not run. Nothing downloaded, built or run. |
 | 2026-11-11 | Addendum `notes/phase0_vla_native.md` (paper study only): three VLA-native problems re-read under the owner's framing "which semantic-safety failures exist in the VLA paradigm", modular pipeline as reference. Six core papers read by me from raw full text (ShieldVLA 2609.13231, ConflictVLA-Bench 2609.31792, AEGIS, ManiPhysicsBench, OSMA-Bench, SafeStage), the rest by three sub-agents from raw text. Ranking: semantic insensitivity (novelty) > filter–policy mismatch (feasibility) > safety–performance collapse (not established as a general failure; the ManiPhysicsBench 70.8 → 38.9 figure is confounded — correction added to `notes/phase0_semantic.md`). Owner decisions pending, including whether the Gate-0 rule in CLAUDE.md/plan.md is replaced by this framing. |
 | 2026-11-11 | Phase-0 novelty and necessity check written: `notes/phase0_semantic.md` (paper study only; nothing built, collected or trained). Five literature passes through 2026-11-11, about 75 papers opened at primary sources via a summarising fetch tool (quotes not compared with PDFs; verification level marked per entry). No paper does the whole candidate; the uncovered claims (evidence sufficiency, targeted safety question) do not need a VLA; the action-level claims are covered piecewise and the nearest measured comparisons (OSMA-Bench 2610.34674, ManiPhysicsBench 2610.02802, SafeStage 2609.21223) favour the modular side. One task not ruled out on paper (graded contact in clutter). Recommendation: close as a VLA paper; owner decision pending. |
 | 2026-11-03 | One-object regeneration check (`heavy_normal_balanced_0`, 8.1 min + relabel): all 495 npz files bit-identical to `data/sweep_v1`; `summary.json` and `probes.json` identical after dropping wall-clock fields, provided `relabel` is run after the sweep (fresh labels differ at 1e-11 because the stored ones were recomputed from float32 npz). Record in `notes/cleanup_proposal.md` §6. Sweeps regenerable exactly on this machine; both kept. |

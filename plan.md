@@ -33,6 +33,29 @@ Deliverables, in the order the brief lists them (all in `notes/`, measured or ci
 Exit of Phase 0: owner decision on (a) whether a Gate-0 task exists, (b) whether to run Gate 0. Only then is a
 four-month plan written.
 
+## Phase 0 outcome and current direction (owner decisions, 2026-11-11)
+
+Phase-0 notes: `notes/phase0_semantic.md` (novelty and necessity check against the modular pipeline),
+`notes/phase0_vla_native.md` (VLA-native failures, reading update, checkpoint survey).
+
+**Direction.** The semantic-to-action coupling hypothesis: a VLA may represent a safety semantic (hot, full, fragile,
+person nearby) and may contain controllable action-manner directions (slow, low tilt, wide clearance), yet the semantic
+does not trigger the manner. Probing is the diagnostic tool; steering is a candidate method only if the diagnosis
+supports it. Safety–performance collapse is kept only as a constraint (no loss of task success). Filter–policy mismatch
+is set aside.
+
+**Baseline rule** (replaces deliverables 5–6 above as the gate):
+
+> The modular pipeline is not a no-go bar for the mechanistic diagnosis, but it remains a required strong baseline for
+> any practical safety or deployment claim. Report both: (a) whether the VLA contains a semantic-to-action coupling
+> failure, and (b) whether any proposed intervention offers a practical advantage over a VLM + external
+> controller/verifier.
+
+**Next.** `notes/phase1_coupling_proposal.md` holds the frozen 2×2 behavioural measurement, manner metrics, probes and
+causal tests, decision rule, baselines and cost estimate. It is written, not run. Phase 1 starts only after the owner
+confirms the proposal's thresholds and open points and gives the go-ahead; until then the project stays in Phase 0
+(no scene building, no running models, no fine-tuning).
+
 ## Boundaries carried over from the closed project
 
 - Bounded lesson, not a general one: for safety problems governed by low-dimensional rigid-body dynamics, check
