@@ -106,9 +106,13 @@ Code written for these items stays in the repo but is not extended. Do not delet
 - [x] Scope-of-closure notes appended to decision_phase1.md, decision_active_probe.md, phase1_postmortem.md
 - [x] plan_coupled_phase0.md committed (thresholds frozen)
 - [x] C0 novelty note (notes/novelty_coupled.md)
+- [x] plan §3a clarification committed (coarse-information variants; no threshold change)
+- [x] envs/coupled_carry/ built with a provisional, unfrozen config; dev sweep on 4 development scenes
+- [ ] Owner decisions D1–D8 (notes/coupled_design_options.md), then freeze envs/coupled_carry/config.py
 - [ ] Pilot: 6 scenes
 - [ ] Full run: gates C0–C3; verdict in notes/decision_phase0c.md
 
+| 2026-11-11 | §1 built: envs/coupled_carry/ (4 families of box-geom objects with hidden payload inertia, 720-branch grid, static obstacles + slot, labelers A and B, sweep, report script). Config PROVISIONAL and unfrozen; pilot NOT run. Dev sweep (seed 1, 4 scenes, 2880 branches): 1.06 s/branch, full run projected 1.5 h on 12 processes and ≈ 27 GB, A/B identical on 2880/2880, 4.0 % safe branches, first failures arm collision 36.8 % / rotational slip 31.9 % / fragile 12.7 % / translational 11.2 % / object collision 3.3 % / placement 0 %. Found: 90° pitch reorientation is not trackable by the arm (yaw is, if slow); post-compile body_ipos edits break MuJoCo's collision tree for multi-geom bodies (now an explicit inertial element). **Blocker: owner decisions D1–D8 in notes/coupled_design_options.md before the config is frozen and the pilot run.** |
 | 2026-11-11 | Owner decisions: plan §3a clarification committed (three coarse-information variants; C3 uses the best on training scenes; no threshold change). Novelty note second pass: OopsieVerse, Luo & Hauser (RSS 2015) and Lee et al. opened; Holladay citation fixed to IJRR 43(3), 2024. C2/C3 claims narrowed, not removed (note §3b). |
 | 2026-11-11 | C0 novelty note written (notes/novelty_coupled.md, 12 sources opened): coupled grasp–trajectory safety under hidden properties is not solved or benchmarked as stated; joint grasp + trajectory planning with known/range-bounded parameters is classical. Open owner decision: how a coarse bin enters Joint-analytic (point estimate / worst case / Monte Carlo over the bin). §1–§2 not started. |
 | 2026-11-11 | Opened Phase 0-C: coupled grasp–trajectory safety; F × s closure scoped narrowly |
