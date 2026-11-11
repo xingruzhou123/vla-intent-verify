@@ -35,3 +35,9 @@ Rules:
 - After finishing a task, update status.md: tick checklist items, update blockers, add a dated log line.
 - GPU: RTX 5080 (16 GB, sm_120). π0.5 inference fits in bf16 (≈ 9.5 GiB). Anything that fine-tunes goes to the A100 —
   ask before starting it.
+
+## Branch rule (semantic-obligations)
+
+- Work only on branch `semantic-obligations` in this directory. At session start run `git branch --show-current`; if it is not `semantic-obligations`, stop and tell me.
+- Never run git checkout, switch, branch, merge, rebase, reset --hard, or push. The owner manages branches.
+- Do not read or modify ~/vla-coupled (that is the coupled-phase0 worktree).
