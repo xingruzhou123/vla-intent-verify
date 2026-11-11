@@ -105,8 +105,9 @@ Code written for these items stays in the repo but is not extended. Do not delet
 
 - [x] Scope-of-closure notes appended to decision_phase1.md, decision_active_probe.md, phase1_postmortem.md
 - [x] plan_coupled_phase0.md committed (thresholds frozen)
-- [ ] C0 novelty note (notes/novelty_coupled.md)
+- [x] C0 novelty note (notes/novelty_coupled.md)
 - [ ] Pilot: 6 scenes
 - [ ] Full run: gates C0–C3; verdict in notes/decision_phase0c.md
 
+| 2026-11-11 | C0 novelty note written (notes/novelty_coupled.md, 12 sources opened): coupled grasp–trajectory safety under hidden properties is not solved or benchmarked as stated; joint grasp + trajectory planning with known/range-bounded parameters is classical. Open owner decision: how a coarse bin enters Joint-analytic (point estimate / worst case / Monte Carlo over the bin). §1–§2 not started. |
 | 2026-11-11 | Opened Phase 0-C: coupled grasp–trajectory safety; F × s closure scoped narrowly |
