@@ -58,6 +58,52 @@ single unspecified variant by the best of three.
 - Implementation constants for (c), fixed here and not tuned afterwards: ε = 0.10, 200 samples per scene, sampling
   seed fixed in the config.
 
+## 3b. Clarification (pre-pilot, 2026-11-11)
+
+Owner decisions of 2026-11-11 on `notes/coupled_design_options.md`, recorded before the config is frozen and before
+any pilot or full-run scene exists. They fill in what §1 left open. No gate threshold or decision rule in §3–§4 is
+changed.
+
+**Design decisions (frozen in `envs/coupled_carry/config.py`).**
+
+- D1 Objects: four families of rigid box-geom bodies lying with the long axis horizontal, grasped top-down across the
+  width at 5 points along the long axis (tool; square-section bottle on its side; tray with a ridge handle; mug as a
+  box body with a bar handle).
+- D2 Hidden properties: mass 0.20–0.35 / 0.45–0.70 / 0.85–1.20 kg; μ 0.15–0.25 / 0.35–0.45; COM at −0.80…−0.35 /
+  −0.15…0.15 / 0.35…0.80 of a per-family COM span that keeps the object stable at rest; payload = half the total mass.
+- D3 Fragile zones: 25 N on every zone; zone load = largest total normal force from any single other geom; damage =
+  Σ_zones ∫ max(0, load − 25 N) dt > 0.05 N·s.
+- D4 Trajectories: direct (lift 6 cm), high arc (22 cm), side detour (6 cm, via 12 cm to +x), reorient (12 cm, yaw 90°
+  about the vertical out and back). Nominal durations 1.55 / 2.15 / 1.9 / 4.4 s.
+- D5 Wrist orientation: tilt about the closing axis 0°, +20°, −20°.
+- D6 Levels: F = 12, 20, 35, 60 N; s = 0.8, 1.2, 2.0.
+- D7 Scenes: as in the options note, with every point of the shelf board ≥ 13 cm from the pick and the goal along the
+  path. Implementation consequence: pick and goal are 27–35 cm apart, so the board's half width along the path is
+  min(2 cm, (separation − 26 cm) / 2), i.e. the board is 1–4 cm wide. Generator seed 20261111.
+- D8 Labels: translational slip 5 mm, rotational slip 8°, drop 8 cm or 50 ms without contact, collision 3 N for 10 ms,
+  placement within 20 mm, tilt < 8°, at rest. The definitions are `docs/coupled_label_spec.md`; labeler A and labeler B
+  are written from it independently (B by a separate agent that saw only that file and `docs/data_spec.md`).
+- Approved deviations from §1: 15 pre-contact branch states per scene (grasp point × tilt), each shared by 48
+  branches, an approach collision being inherited by all 48; reorientation = yaw; static obstacles and a slot made of
+  two end stops; object scale stretches the long axis only.
+
+**Provenance of D6 and D7.** The force and speed levels and the shelf rule were chosen after looking at development
+scenes only (generator seed 1, 4 scenes, provisional config). No scene from the frozen seed existed at that time.
+Development scenes are never part of the pilot or the full run.
+
+**Scope of C2.** Reorientation is a yaw about the vertical, so the object's long axis stays horizontal in every
+trajectory. C2 therefore tests whether analytic models predict rotational slip caused by gravity and vertical-inertial
+torque about the grasp axis under off-COM grasps (together with the other failure types). It does not test torque
+changes from pitching the object, and no claim about those may be drawn from this phase.
+
+**C2 tracking.** Sep-strong and Joint-analytic evaluate actions on realized motion, not on commanded paths. One
+realized acceleration / orientation profile per (trajectory, s, tilt) is calibrated by executing it once with a fixed
+reference payload that carries no hidden-property information (tool geometry at scale 1, 0.5 kg, μ = 1.0, COM at the
+grasp point, middle grasp point, highest force level, nominal pick and goal, no obstacles):
+`envs/coupled_carry/calibrate.py` → `envs/coupled_carry/calibration/profiles_v1.npz`, frozen with the config (sha256 in
+`profiles_v1.json`). The same policies are also reported with commanded paths. Gate C2 is evaluated on the calibrated
+variant only; the commanded-path variant is reported for reference and enters no gate.
+
 ## 4. Decision rule (apply mechanically in `notes/decision_phase0c.md`)
 
 - C0 fails → fix labels, rerun; no other verdict.
