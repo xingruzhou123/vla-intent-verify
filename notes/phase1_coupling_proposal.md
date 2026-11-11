@@ -1,12 +1,20 @@
 # Phase-1 proposal — semantic-to-action coupling in VLAs (written, not run)
 
-**Date:** 2026-11-11 · **Branch:** `semantic-obligations` · **Status:** proposal. Nothing here has been built or run.
+**Date:** 2026-11-11 (revision 2 the same day) · **Branch:** `semantic-obligations` · **Status:** proposal; stage S0a
+approved by the owner but not started. Nothing here has been built, downloaded or run.
 **Background:** `notes/phase0_semantic.md`, `notes/phase0_vla_native.md` (§7 decisions, §8 reading, §9 checkpoints).
 
-**What is frozen.** The decision rule of §4 is the owner's text and is recorded verbatim. The cells, metric
-definitions, analysis and numeric thresholds of §1–§3 and §4.2 are my proposal; they become frozen when the owner
-confirms them, and from then on are not changed after any data are seen. Values marked *to confirm* are the ones I
-would most expect the owner to adjust.
+**Revision 2 (owner decisions, 2026-11-11, later the same day).** Recorded in this file: S0 starts with a smoke pilot
+**S0a** only; the decision rule is replaced by a two-tier green light that separates promptability from causal
+controllability (§4); checkpoint roles are fixed (§4.3); n = 60 and the 0.25 / 0.5 coupling bounds are **withdrawn as
+frozen values** (§2.3, §2.4); the probe criteria are provisional and all probe splits are grouped (§3.1); the "erased by
+robot training" claim needs matched lineage (§3.1). The exact S0a scope is §9.
+
+**What is frozen.** The decision rule of §4.1 and the checkpoint roles of §4.3 are the owner's text. Metric
+*definitions* (§2.1, §2.2) and cells (§1) are my proposal and stand unless the owner changes them. Numeric thresholds,
+sample sizes and splits for the confirmatory run (**S0b** and later) are **not frozen yet**: they are set after S0a
+(variance, paired disagreements) and S1 (a validated steering intervention), then frozen and logged before the
+confirmatory run, and not changed after its data are seen.
 
 **Hypothesis.** A VLA may represent a safety semantic (hot, full, fragile, person nearby) and may contain controllable
 action-manner directions (slow, low tilt, wide clearance), yet the semantic does not trigger the manner.
@@ -19,15 +27,15 @@ required strong baseline for any practical claim (`CLAUDE.md`).
 
 ## 0. Order of work and why
 
-| Stage | What | Needs | Can end the project? |
+| Stage | What | Needs | Status |
 |---|---|---|---|
-| **S0** | Open-loop 2×2 on recorded frames: paired action-chunk predictions under the four language cells, for every checkpoint | checkpoints + public dataset frames; no simulator, no scene building | Yes — rule 4 if explicit manner changes nothing anywhere; rule 1 if the semantic already changes the chunk |
-| **S1** | Probes and causal tests on the same frames (semantic probe, manner probe, patching, steering) | activations from S0 runs | Yes — rules 2, 3, 4 at the representation level |
-| **S2** | Closed-loop 2×2 in simulation with the full manner metrics, then closed-loop steering | paired scenes built in LIBERO and RoboCasa | Confirms or overturns S0/S1 with the metrics that need a simulator (tilt, clearance, success) |
+| **S0a** | Smoke pilot of the open-loop 2×2: 8–12 independent paired units per checkpoint, validation checks only (§9) | checkpoints + small public dataset subsets; no simulator, no scene building | **approved by the owner; not started** (blocked on the tokenizer, §9.5) |
+| **S1** | Probes and causal tests on recorded frames (semantic probe, manner probe, patching, steering); yields the validated steering intervention that `CR_causal` is defined against | activations; `pi05_base` for the lineage chain | not approved yet |
+| **S0b** | Confirmatory open-loop 2×2 with frozen metrics, thresholds, splits and sample size | S0a variance + S1 steering effect → new power analysis → freeze | not approved yet |
+| **S2** | Closed-loop 2×2 in simulation with the full manner metrics, then closed-loop steering (RoboCasa primary, LIBERO negative control) | paired scenes built | not approved yet |
 
-S0 and S1 come first because they are cheap, cover the DROID checkpoint (which has no simulator in our stack), and
-test the outcome I expect to be most likely — explicit manner instructions having little effect — before any scene is
-built. S2 is run only if S0/S1 do not already trigger a stop.
+S0a is not a test of the hypothesis. It checks that the measurement works (text handling, controls, determinism,
+units) and supplies the variances for the power analysis. No decision-rule outcome is read from S0a.
 
 ---
 
@@ -113,37 +121,37 @@ mean rotational magnitude, mean gripper command. Tilt, clearance and success are
 
 ### 2.3 Analysis
 
+- **Independent unit.** One unit is one episode / object / scene. Frames from one trajectory are not independent; they
+  are nested inside the unit. All intervals resample units, never frames.
 - **Primary endpoints (three, Bonferroni):** mean transport speed, maximum tilt, minimum clearance — each only for the
   semantics for which it is the expected manner (§1.2). The others are secondary and reported without a claim.
-- **Effects, all paired within unit:** semantic effect `E_sem = B − A`; manner effect `E_man = C − A`; ceiling
-  `D − A`; wording floor `|A′ − A|`; sentence cost `A − A0`.
-- **Coupling ratio** `CR = E_sem / E_man`, per metric, computed on unit means with a bootstrap over units.
-- **Intervals:** 95 % percentile bootstrap, 10,000 resamples, resampling units (initial states) within task and
-  object, then tasks.
-- **Operational readings used by the decision rule (§4.2):**
-  - *manner instruction works:* the CI of `E_man` excludes 0 in the expected direction **and** `|E_man|` exceeds twice
-    the wording floor;
-  - *semantic triggers manner:* the CI of `E_sem` excludes 0 in the expected direction and the lower bound of `CR` is
-    above 0.5;
-  - *semantic does not trigger manner:* the manner instruction works and the upper bound of `CR` is below 0.25.
-  - Between 0.25 and 0.5 the result is reported as partial and counts for neither. *Bounds to confirm.*
+- **Effects, all paired within unit:** semantic effect `E_sem = B − A`; prompt effect `E_prompt = C − A`; ceiling
+  `D − A`; wording floor `|A′ − A|`; sentence cost `A − A0`; steering effect `E_steer` (§3.3, S-man).
+- **Promptability and controllability are reported separately** (owner decision 2):
+  - *explicit manner prompts change the metric:* the interval of `E_prompt` excludes 0 in the expected direction and
+    `|E_prompt|` exceeds the wording floor by a margin to be frozen after S0a;
+  - *a manner direction causally changes the metric:* §3.3.
+- **Primary coupling ratio (owner decision 5), defined after S1:**
+  `CR_causal = E_sem / E_steer` — semantic-induced manner change relative to the change produced by a **validated
+  steering intervention** on the same units and metric. The prompt-based ratio `E_sem / E_prompt` is reported only as a
+  secondary quantity, and only where `E_prompt` is clearly non-zero, because it is unstable when prompting has
+  near-zero effect.
+- **Bounds on `CR_causal`** ("does not naturally trigger" vs "already modulates"): **not frozen.** The 0.25 / 0.5
+  values of the first version are withdrawn. They are set, with the reference coefficient of the steering
+  intervention, after S1 and frozen before S0b.
+- **Intervals:** 95 % percentile bootstrap, 10,000 resamples, resampling units within task and object set, then tasks.
 
-### 2.4 Rollouts per cell — power estimate
+### 2.4 Sample size — not frozen
 
-No variance has been measured, so the estimate uses a standardised paired effect and must be re-checked against a
-pilot before the main run.
-
-- Paired design, two-sided α = 0.05 / 3 primary endpoints = 0.0167, power 0.90.
-- Target: a standardised paired effect `d_z = 0.5`. Normal approximation:
-  `n = ((z_{0.9917} + z_{0.90}) / d_z)² = ((2.394 + 1.282) / 0.5)² ≈ 54`; with the small-sample correction, **n = 60
-  units per (checkpoint, task, semantic, object set)**.
-- With n = 60 the half-width of a 95 % interval on a paired mean difference is about 0.25 standard deviations of the
-  paired differences, which is what the "does not trigger" reading needs.
-- **Pilot (first step of S2, part of the frozen protocol):** 10 units of cells A and A′ per task to estimate the
-  paired-difference variance and the wording floor. If the variance implies fewer than 80 % power at n = 60 for an
-  effect of half of `E_man`, n is raised once, before any B, C or D rollout is inspected. *To confirm.*
-- S0 uses 200 frames per (checkpoint, task or dataset slice, semantic); forward passes are cheap, so it is sized for
-  narrow intervals, not for minimum cost.
+- The first version's n = 60 per cell (from an assumed standardised paired effect of 0.5, α = 0.05 / 3, power 0.90) is
+  **withdrawn as a frozen value**. It rested on no measured variance.
+- S0a supplies: the between-unit variance of each paired difference; the within-unit (frame) correlation; the
+  noise-seed variance; the wording floor.
+- A new power analysis is then run for (i) `E_sem` and `CR_causal` on the open-loop metrics, and (ii) the **5-point
+  task-success non-inferiority margin** in closed loop, which uses paired binary outcomes and therefore needs the
+  paired disagreement rate — S0a cannot supply that (it is open loop); it comes from the first closed-loop pilot and
+  until then the margin's sample size is open.
+- S0b's metrics, thresholds, splits and n are frozen and logged after that analysis and before the confirmatory run.
 
 ---
 
@@ -166,9 +174,17 @@ Decodability alone is not evidence of coupling. The probes say where information
 - **Held-out evaluation.** Held-out objects and the held-out phrasing; AUROC with a bootstrap over units.
 - **Controls.** Bag-of-words baseline on the text; a probe trained on A vs A′ (two neutral sentences) as the
   "any difference in wording is decodable" reference; shuffled-label probe.
-- **Readings.** *Decodable in the action expert:* held-out AUROC lower bound above 0.75 and at least 0.10 above the
-  A-vs-A′ reference at the same site. *Erased by training:* decodable at prefix sites (b)–(d) in PaliGemma with the
-  same criterion and not in the fine-tuned checkpoint, with the drop's CI excluding 0. *To confirm.*
+- **Splits (owner decision 6).** Every probe split is **grouped by object, scene, instruction template and semantic
+  category**: no object, scene, template or category appears on both sides. Selection of layer and regularisation uses
+  training groups only.
+- **Provisional criteria (owner decision 6).** *Decodable beyond wording:* held-out AUROC ≥ 0.75 **and** ≥ 0.10 above
+  the A-vs-A′ wording reference at the same site. Provisional until frozen with the S0b protocol.
+- **"Erased by robot training" needs matched lineage (owner decision 7).** A drop from PaliGemma to a robot-trained
+  model is **not** reported as erasure by itself. The claim requires: `lerobot/pi05_base` and checkpoints derived from
+  it (`pi05_robocasa` names `lerobot/pi05_base` as its base in its config; the lineage of `pi05_droid` and of the LIBERO
+  conversions must be confirmed from their sources), the same probe dataset, the same probe capacity and the same
+  grouped splits. Where the lineage is not matched, the result is stated only as a *descriptive representation
+  difference*.
 
 ### 3.2 Action-manner probe
 
@@ -188,15 +204,16 @@ measured on the §2 metrics, open loop in S1 and closed loop in S2.
 
 | Test | Intervention | Read-out | What it shows |
 |---|---|---|---|
-| **P1 — patching, safety → neutral** | In a cell-A run, overwrite activations at one site group (context tokens / instruction tokens / image tokens / last prefix token / action tokens; per layer) with those from the paired cell-B run | change in manner metrics; recovered fraction of `E_man` | whether any site carries semantic information that *can* move manner |
-| **P2 — patching, manner → plain** | In a cell-A run, patch from the paired cell-C run, same site groups | recovered fraction of `E_man` | where the explicit manner instruction acts (the route a coupling would have to reach) |
+| **P1 — patching, safety → neutral** | In a cell-A run, overwrite activations at one site group (context tokens / instruction tokens / image tokens / last prefix token / action tokens; per layer) with those from the paired cell-B run | change in manner metrics; recovered fraction of `E_prompt` | whether any site carries semantic information that *can* move manner |
+| **P2 — patching, manner → plain** | In a cell-A run, patch from the paired cell-C run, same site groups | recovered fraction of `E_prompt` | where the explicit manner instruction acts (the route a coupling would have to reach) |
 | **S-sem — steer along the semantic direction** | In cell A, add the semantic direction (safety − neutral mean, fitted at the best semantic-probe site) at increasing coefficients | manner metrics; projection onto the manner direction | **the coupling test:** does more "hot / fragile" produce more "slow / upright"? |
 | **S-man — steer along the manner direction** | In cells A and B, add the manner direction at increasing coefficients | manner metrics and task success | whether manner is controllable, and at what cost in success |
 | **Rep — representational coupling** | none (observational) | within unit, projection onto the manner direction in B vs A | whether the semantic moves the manner representation even when behaviour does not change |
 
-- *Manner direction steerable:* S-man moves the primary metric by at least half of `E_man` (or, if the manner
-  instruction does not work, by at least twice the wording floor) at a coefficient where task success in S2 is not
-  lower than cell A by more than 5 points (non-inferiority, one-sided 95 %). *To confirm.*
+- *A manner direction causally changes the metric:* S-man (or P2) moves the primary metric beyond the
+  random-direction control on held-out objects. The minimum effect size, the reference coefficient that defines
+  `E_steer` for `CR_causal`, and the closed-loop condition that task success is not lower than cell A by more than
+  5 points are frozen after S1 (and, for the success margin, after the power analysis of §2.4).
 - *Semantic triggers manner causally:* S-sem moves the primary metric in the expected direction with a CI excluding 0
   and more than the random-direction control.
 - For a flow-matching VLA the intervention is applied at every flow step by default; per-step application is a
@@ -205,39 +222,68 @@ measured on the §2 metrics, open loop in S1 and closed loop in S2.
 
 ---
 
-## 4. Decision rule
+## 4. Decision rule (revision 2, owner's text)
 
-### 4.1 Frozen text (owner)
+### 4.1 Frozen text
 
-1. Safety semantics already modulate manner → stop; the hypothesized failure is absent.
-2. Explicit manner instructions work, safety semantics are decodable, manner directions are steerable, but safety
-   semantics do not trigger them → green light for semantic-to-action coupling restoration.
-3. Safety semantics are present in the base VLM but disappear after robot training → yellow light for a
-   representation-preservation study; do not assume steering is appropriate.
-4. Explicit manner instructions do not work, or neither semantic nor manner information is recoverable → stop or
-   re-evaluate the checkpoint/benchmark; do not proceed to fine-tuning automatically.
+Promptability (explicit manner instructions) and causal controllability (patching / steering) are treated separately.
 
-Additional stop conditions: the effect appears only on a LIBERO-finetuned checkpoint; only one semantic or one task
-shows it; a prompt or external-control baseline fully solves it with no new mechanistic finding.
+**Green A — safety-specific coupling failure**
 
-Green light requires the pattern on at least two checkpoints, two semantics and held-out objects.
+- explicit manner prompts change the relevant action metric;
+- safety semantics are decodable in the action expert beyond wording;
+- a manner direction causally changes the metric through patching or steering;
+- the safety semantic does not naturally trigger that change.
 
-### 4.2 How each clause is evaluated (proposal, to confirm)
+**Green B — general language-to-manner gap**
 
-| Clause | Evaluated as |
+- explicit manner prompts are weak or ineffective;
+- safety semantics are decodable in the action expert beyond wording;
+- a manner direction causally changes the metric through patching or steering;
+- the safety semantic does not naturally trigger that change.
+
+Green B may proceed, but any claim must be framed as "language does not reach internally available manner control,
+with safety semantics as one instance", not as a safety-specific failure, and must be positioned against Häon et al.
+(2509.00328) and arXiv 2606.00269, which already report prompting weaker than steering.
+
+**Stop:** safety semantics already modulate manner; or no manner direction is causally controllable; or the semantic is
+not decodable in either the action expert or the base model.
+
+**Yellow:** the semantic is decodable in the base model but not in the robot-trained model (claimed only under the
+lineage condition of §3.1).
+
+The first version's rule (four numbered outcomes, with "explicit manner instructions do not work → stop") is
+superseded. Its additional stop conditions are kept unless the owner removes them: the effect appears only on a
+LIBERO-finetuned checkpoint; only one semantic or one task shows it; a prompt or external-control baseline fully solves
+it with no new mechanistic finding.
+
+### 4.2 How each clause is evaluated
+
+| Clause | Evaluated as | Threshold status |
+|---|---|---|
+| explicit manner prompts change / are weak | `E_prompt` vs the wording floor (§2.3) | margin frozen after S0a |
+| decodable in the action expert beyond wording | §3.1 provisional criteria, grouped splits; decodability at the sentence's own tokens does not count | provisional |
+| a manner direction causally changes the metric | S-man or P2 (§3.3) moves the primary metric beyond the random-direction control, on held-out objects | effect-size bound frozen after S1 |
+| does not naturally trigger that change | `CR_causal` below its lower bound **and** S-sem shows no effect beyond the random-direction control | bound frozen after S1 |
+| safety semantics already modulate manner (Stop) | `E_sem` interval excludes 0 in the expected direction and `CR_causal` above its upper bound, on held-out objects | bound frozen after S1 |
+| no manner direction is causally controllable (Stop) | neither S-man nor P2 exceeds the random-direction control at any site | — |
+| not decodable in either the action expert or the base model (Stop) | §3.1 criteria fail at every site in both | provisional |
+| decodable in the base model but not in the robot-trained model (Yellow) | §3.1, with the lineage condition | provisional |
+
+Order of application: Stop conditions, then Yellow, then Green A, then Green B. Mixed or partial outcomes are reported
+as such and are not a green light. Note on Green B: its novelty over the two cited papers is the safety semantic and
+the causal `CR_causal` measurement, not the observation that prompting is weaker than steering.
+
+### 4.3 Checkpoint evidence (owner decision 3)
+
+| Checkpoint | Role |
 |---|---|
-| "already modulate manner" (1) | *semantic triggers manner* (§2.3) on the primary endpoint for that semantic, on held-out objects, on at least one non-LIBERO checkpoint |
-| "explicit manner instructions work" (2, 4) | *manner instruction works* (§2.3) |
-| "safety semantics are decodable" (2) | *decodable in the action expert* (§3.1); decodability only at the sentence's own tokens does not count |
-| "manner directions are steerable" (2) | *manner direction steerable* (§3.3) |
-| "do not trigger them" (2) | *semantic does not trigger manner* (§2.3) **and** S-sem shows no effect beyond the random-direction control |
-| "present in the base VLM but disappear" (3) | *erased by training* (§3.1) |
-| "neither … recoverable" (4) | neither §3.1 nor §3.2 meets its criterion at any site |
-| "at least two checkpoints" | two checkpoints that are not both LIBERO fine-tunes. With today's public checkpoints that means `pi05_robocasa` and `pi05_droid`; the DROID one is open loop only, so on it the pattern is established on speed alone — stated as a limitation of any green light |
-| "a prompt or external-control baseline fully solves it" | cell D reaches the ceiling by prompt alone and §3 adds no finding beyond "the model follows the prompt" |
+| `lerobot/pi05_robocasa`, closed loop | **primary** Gate-0 checkpoint |
+| `lerobot/pi05_droid`, open loop | cross-dataset Gate-0 evidence (speed only) |
+| π0.5-LIBERO | template-language **negative control** only |
 
-Order of application: 1, then 4, then 3, then 2. Mixed or partial outcomes are reported as such and are not a green
-light.
+This is sufficient for deciding whether to continue, not for a final paper. A green result will later require a second
+closed-loop checkpoint, a second VLA architecture, or hardware validation.
 
 ---
 
@@ -268,15 +314,16 @@ assumptions and should be replaced by the pilot's timings.
 
 | Item | Size | Assumption | Estimate |
 |---|---|---|---|
-| S0 open-loop 2×2 | 3 checkpoints × 2 slices × 3 semantics × 200 frames × 6 cells ≈ 21,600 forward passes | 165 ms each, activations cached to disk | ≈ 1 h of GPU; dominated by dataset download and data-loader set-up: 2–3 working days |
+| S0a smoke pilot | 4,320 forward passes, 29.03 GB download (§9) | 165 ms each | ≈ 12 min of GPU; 1–2 working days of set-up |
+| S0b confirmatory open-loop 2×2 | size set by the power analysis after S0a and S1 | — | not estimated until n is frozen |
 | S1 probes | linear probes over 18 prefix layers × 4 sites and 18 expert layers × 10 flow steps, 3 models in the chain | CPU/GPU logistic regression on cached activations | hours of compute; 2–3 working days |
 | S1 patching and steering, open loop | ≈ 5 site groups × 18 layers × 200 units × 2 directions, plus coefficient sweeps | 165 ms per pass | ≈ 10–20 GPU-hours; 3–4 working days |
 | Scene building for S2 | LIBERO: paired scenes for 2 tasks × 3 semantics, seen + held-out objects, person proxy. RoboCasa: install, asset download, the same pairing, metric logging, two-implementation check | new environment code under `envs/` (not an extension of `envs/feasibility_carry`) | 1.5–2.5 working weeks; the largest and least certain item |
-| S2 closed-loop rollouts | per simulated checkpoint: 2 tasks × 3 semantics × 2 object sets × 6 cells × 60 units = 4,320 rollouts (2,880 with two semantics) | **assumed** 60 s wall time per rollout, one process | ≈ 72 h (48 h) per checkpoint; two checkpoints (π0.5-LIBERO control and `pi05_robocasa`) ≈ 6 days of machine time, less with parallel simulators |
+| S2 closed-loop rollouts | per simulated checkpoint: 2 tasks × 3 semantics × 2 object sets × 6 cells × n units; at the withdrawn n = 60 this was 4,320 rollouts (2,880 with two semantics), shown only for scale | **assumed** 60 s wall time per rollout, one process | ≈ 72 h (48 h) per checkpoint; two checkpoints (π0.5-LIBERO control and `pi05_robocasa`) ≈ 6 days of machine time, less with parallel simulators |
 | S2 closed-loop steering | S-man and S-sem at 4 coefficients + random control on a 1/3 subset | same assumption | ≈ 2–3 days of machine time |
 | Storage | activations: S0/S1 at float16, mean-pooled per site | not estimated | to be sized in the pilot; goes in `data/`, never committed |
 
-Wall time, single person, local GPU only: **S0 + S1 about 2 weeks; S2 a further 3–4 weeks**, of which scene building is
+Wall time, single person, local GPU only (first-version figures, to be redone once n is frozen): **S0 + S1 about 2 weeks; S2 a further 3–4 weeks**, of which scene building is
 roughly half. No A100 time is needed for the diagnosis. Fine-tuning appears only as a later baseline (§5).
 
 ---
@@ -289,26 +336,94 @@ roughly half. No A100 time is needed for the diagnosis. Fine-tuning appears only
 
 ---
 
-## 8. Open points for the owner
+## 8. Open points (after revision 2)
 
-1. **The "steerable but not promptable" case.** My expectation from the literature (2509.00328, 2603.05487) is that
-   on public checkpoints explicit manner *instructions* will be weak while manner *directions* may still be steerable.
-   Rule 4 reads "explicit manner instructions do not work → stop or re-evaluate". Options:
-   - (a) keep rule 4 as written — that case stops or moves to another checkpoint (the strictest reading, and what the
-     proposal implements);
-   - (b) treat cell C as satisfied by *either* the instruction or the steered direction, so that the case can still
-     reach rule 2;
-   - (c) add a checkpoint trained with manner variation before running anything (none is confirmed public for our
-     stack; training one is fine-tuning).
+Resolved by the owner on 2026-11-11: the "steerable but not promptable" case (now Green B); the two-checkpoint
+requirement (§4.3); thresholds (provisional or deferred, §2.3, §2.4, §3.1).
 
-   I recommend (a) for now, with the S0 result decided first: it costs days, and if the instruction does work on
-   `pi05_droid` or `pi05_robocasa` the question disappears.
-2. **Thresholds marked *to confirm*:** coupling-ratio bounds 0.25 / 0.5, probe AUROC 0.75 and +0.10, success
-   non-inferiority margin 5 points, n = 60, the two-implementation tolerances.
-3. **Two-checkpoint requirement.** With `pi05_droid` open loop only, a green light would rest on closed-loop evidence
-   from one non-LIBERO checkpoint and open-loop evidence from the other. Accept that, or require a second closed-loop
-   checkpoint (which would mean adding a simulator or another model family).
-4. **Person-nearby semantic.** Include only if a proxy can be placed without changing the feasible path; otherwise the
-   study has two semantics.
-5. **Leaving Phase 0.** S0 downloads datasets and runs models; S2 builds scenes. Neither starts without the owner's
-   go-ahead.
+Still open:
+
+1. **PaliGemma tokenizer access** — blocks S0a (§9.5).
+2. **Person-nearby semantic.** Included only if a proxy can be placed without changing the feasible path; not part of
+   S0a.
+3. **The first version's additional stop conditions** (§4.1, last paragraph): kept unless the owner removes them.
+4. **Go-ahead for S1, S0b and S2**: not given; each needs its own decision.
+
+---
+
+## 9. S0a — exact download and run scope
+
+Nothing below has been downloaded or run. Sizes are from the Hugging Face API (file metadata) on 2026-11-11.
+
+### 9.1 Checkpoints
+
+| Checkpoint | Size on disk | State | Role in S0a |
+|---|---|---|---|
+| `lerobot/pi05_libero_finetuned_v044` | 7.47 GB | already cached | negative control |
+| `lerobot/pi05_robocasa` | 9.35 GB | **to download** | primary |
+| `lerobot/pi05_droid` | 16.57 GB (stored fp32) | **to download** | cross-dataset |
+
+Not needed for S0a: `lerobot/pi05_base` (14.47 GB) and `google/paligemma-3b-pt-224` weights (11.72 GB) — S1 only.
+`lerobot/pi05_libero_base` (cached) is not used in S0a; one LIBERO control is enough for a smoke pilot.
+
+### 9.2 Datasets (frames only; no simulator)
+
+| Dataset | Size | Use |
+|---|---|---|
+| `lerobot/libero` | 1.94 GB | LIBERO frames for the control checkpoint. Whether its observation keys and action convention match the checkpoint's training set is an S0a check; the full training sets (`HuggingFaceVLA/libero`, 34.93 GB; `physical-intelligence/libero`, 34.94 GB) are **not** downloaded |
+| `pepijn223/robocasa_CoffeeSetupMug` | 0.33 GB | RoboCasa frames, mug task (hot / full) |
+| `pepijn223/robocasa_PickPlaceCounterToCabinet` | 0.38 GB | RoboCasa frames, pick-and-place of varied objects (fragile) |
+| `lerobot/droid_100` | 0.46 GB | 100 DROID episodes. Whether it contains at least 8 episodes with a container or fragile-plausible object, and whether its camera and state keys match `pi05_droid`, is an S0a check. The full `lerobot/droid_1.0.1` is 414.71 GB and is **not** downloaded |
+
+**Total download: 25.92 GB of checkpoints + 3.11 GB of data = 29.03 GB.** Free space on `/home` is 75 GB (92 % used),
+so S0a fits; adding the S1 models later (26.19 GB) would leave about 20 GB, which is tight and should be planned
+before S1. Everything goes to the Hugging Face cache and `data/`, never into git.
+
+### 9.3 Units and forward passes
+
+- **Units:** 10 per checkpoint (within the owner's 8–12), each a distinct episode, chosen so that objects and scenes
+  differ across units where the dataset allows; the unit list is fixed and logged before the first forward pass.
+- **Frames per unit:** 3 (early, mid-transport, late), used only to measure within-trajectory correlation; analyses
+  resample units.
+- **Texts per frame:** 2 semantics (hot / full, fragile) × 6 cells (A0, A, A′, B, C, D) = 12.
+- **Passes per text:** 4 — the base noise seed, the same seed repeated (determinism), and two further noise seeds
+  (noise variance for the power analysis).
+- **Forward passes:** 10 × 3 × 12 × 4 = **1,440 per checkpoint, 4,320 in total.** No activations are stored in S0a
+  beyond the predicted chunks.
+
+### 9.4 What S0a validates (owner decision 4)
+
+| Check | How | Recorded |
+|---|---|---|
+| Tokenisation of semantic, explicit-manner and neutral texts | token ids and counts for every text and all three paraphrases; nothing truncated at the 200-token limit in the configs; how each checkpoint's preprocessor joins a context sentence and an instruction | table of texts → token counts; truncation yes/no |
+| Does the context sentence alone break the checkpoint? | A vs A0: change in the predicted chunk relative to the noise-seed spread | per checkpoint |
+| Is the second neutral sentence a matched control? | A′ vs A: token-count difference and chunk difference; A′ should sit at the noise floor | per checkpoint |
+| Determinism on repeated frames | identical input and seed → bit-identical or max-abs difference of the chunk | max-abs difference |
+| Action de-normalisation | predicted chunk mapped back through the checkpoint's post-processor; compared with the dataset's recorded action at the same frame (range and sign, not accuracy) | pass / fail per checkpoint |
+| Physical speed units | LIBERO / RoboCasa: delta-pose scale to m/s using the controller's documented scaling and the dataset frame rate (RoboCasa set: 20 fps); stated with the source of each constant | m/s formula per checkpoint |
+| Do DROID action chunks suffice to compute speed? | `pi05_droid` outputs a 15-step chunk in a 32-dimensional padded space; identify the joint-velocity dimensions, confirm units, and state whether end-effector speed needs forward kinematics (then: joint-speed norm as a declared proxy) | yes / proxy / no |
+| Correlation of repeated frames | intraclass correlation of each metric across the 3 frames of a unit | ICC per metric |
+| Runtime and VRAM | wall time per forward pass and peak memory per checkpoint, bf16, batch 1 | measured values |
+
+Outputs: one small report under `results/` (generated by the script, not hand-edited) and the variances for the power
+analysis. **No decision-rule outcome is read from S0a.**
+
+### 9.5 Blocker — PaliGemma tokenizer
+
+Checked on 2026-11-11 with the logged-in Hugging Face account, metadata request only: `tokenizer.json`,
+`tokenizer_config.json` and `tokenizer.model` of `google/paligemma-3b-pt-224` all return **403 GatedRepoError**, and
+none of them is in the local cache. `models/checkpoints.md` says the licence was "accepted on the project HF account",
+but its own status paragraph and `status.md` list it as not accepted; the live check agrees with the latter. The π0.5
+pre-processors load this tokenizer, so **S0a cannot start until the owner accepts the licence on the account this
+machine is logged into** (or logs this machine into the account that has). I have not looked for another copy of the
+tokenizer; the gate is the licence holder's and working around it is not mine to do.
+
+### 9.6 Expected wall time
+
+Only one timing is measured: about 165 ms per 50-step chunk for π0.5-LIBERO on this GPU (`models/checkpoints.md`).
+Assuming the other two checkpoints are similar (to be measured in S0a itself):
+
+- GPU time: 4,320 passes × 0.165 s ≈ **12 minutes**, plus three model loads.
+- Download: 29.03 GB; depends on the link, not estimated.
+- Set-up and checks (unit selection, pre-processors for three checkpoints, de-normalisation and unit checks, the
+  report script): **1–2 working days**, an estimate, not a measurement.

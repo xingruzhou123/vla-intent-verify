@@ -3,9 +3,8 @@
 **Branch:** `semantic-obligations` · **Active plan:** `plan.md` (Phase 0 only) · **Brief:** `notes/new_direction_brief.md`
 **Last updated:** 2026-11-11
 **Current phase:** **Phase 0.** Direction narrowed to the semantic-to-action coupling hypothesis (owner, 2026-11-11). No scene building, no running models, no fine-tuning.
-**Next decision (owner):** confirm or amend `notes/phase1_coupling_proposal.md` (§8 open points: the
-"steerable but not promptable" case, thresholds, the two-checkpoint requirement, person-nearby semantic) and decide
-whether Phase 1 stage S0 (open-loop, no scenes) may start. Until then nothing is built or run.
+**Next step:** stage **S0a** (open-loop smoke pilot, `notes/phase1_coupling_proposal.md` §9) is approved by the owner
+and **blocked on the PaliGemma tokenizer licence**. Nothing has been downloaded or run. S1, S0b and S2 are not approved.
 
 ---
 
@@ -37,11 +36,13 @@ Not done and not planned: the 50-branch human audit (cancelled, resumable), the 
 ## 3. Blockers
 
 - [x] Owner decision on `notes/phase0_vla_native.md` §6: semantic-to-action coupling; baseline rule replaced (2026-11-11).
-- [ ] Owner confirmation of `notes/phase1_coupling_proposal.md` (thresholds and §8 open points) and go-ahead for stage S0.
+- [x] Owner confirmation of the proposal's open points and go-ahead for stage **S0a only** (2026-11-11, revision 2).
+- [ ] **PaliGemma tokenizer** (`google/paligemma-3b-pt-224`): 403 GatedRepoError for the account this machine is logged into, not in the cache (checked 2026-11-11). Blocks S0a. Owner action: accept the licence on that account, or log this machine into the account that has.
+- [ ] Disk: 75 GB free on `/home`; S0a needs 29.03 GB, S1 models a further 26.19 GB.
 - [ ] `robocasa` is not installed and its assets are not downloaded; no DROID simulator in the stack (S2 on RoboCasa needs the first; the DROID checkpoint is open loop only).
 - [x] Owner decision on `notes/phase0_semantic.md` §7: superseded by the VLA-native framing (2026-11-11).
 - [ ] CLEAR manuscript is not in the repo and no public version was found; the CLEAR row and boundary table are unverified against the paper.
-- [ ] PaliGemma tokenizer licence (gated on Hugging Face) — only matters once π0.5 rollouts are needed; not a Phase-0 blocker.
+- [x] (superseded by the tokenizer entry above) PaliGemma tokenizer licence.
 - [x] Repo cleanup done 2026-11-03 per owner decisions (`notes/cleanup_proposal.md` §5); both raw sweeps kept.
 
 ## 4. Phase 0 checklist
@@ -58,6 +59,7 @@ Not done and not planned: the 50-branch human audit (cancelled, resumable), the 
 
 | Date | Entry |
 |---|---|
+| 2026-11-11 | Owner decisions, revision 2 of `notes/phase1_coupling_proposal.md`: S0a smoke pilot only (8–12 grouped units per checkpoint); two-tier green light (A safety-specific coupling failure, B general language-to-manner gap) with promptability and causal controllability separated; RoboCasa closed loop primary, DROID open loop cross-dataset, LIBERO negative control; n = 60 and the 0.25/0.5 coupling bounds withdrawn as frozen values, primary ratio becomes CR_causal defined after S1; probe criteria provisional with grouped splits; "erased by training" only with matched π0.5 lineage. S0a scope: 29.03 GB download (pi05_robocasa 9.35, pi05_droid 16.57, four dataset subsets 3.11), 4,320 forward passes. Tokenizer check (metadata only): `google/paligemma-3b-pt-224` returns 403 GatedRepoError for the logged-in account and is not cached — S0a blocked. Nothing downloaded or run. |
 | 2026-11-11 | Owner decisions recorded: direction = semantic-to-action coupling hypothesis; baseline rule replaces the Gate-0 rule in `CLAUDE.md` and `plan.md`. Reading update (`notes/phase0_vla_native.md` §8): 2611.08895, 2509.00328, 2606.00269, 2610.05818 read from raw full text; none tests whether a safety semantic causally triggers a manner direction, so the claimed gap stands. Checkpoint survey (§9): `pi05_libero_*` usable only as negative control; `lerobot/pi05_robocasa` (closed loop, RoboCasa not installed) and `lerobot/pi05_droid` (open loop only) are the candidates; OpenVLA not in the stack. `notes/phase1_coupling_proposal.md` written, not run. Nothing downloaded, built or run. |
 | 2026-11-11 | Addendum `notes/phase0_vla_native.md` (paper study only): three VLA-native problems re-read under the owner's framing "which semantic-safety failures exist in the VLA paradigm", modular pipeline as reference. Six core papers read by me from raw full text (ShieldVLA 2609.13231, ConflictVLA-Bench 2609.31792, AEGIS, ManiPhysicsBench, OSMA-Bench, SafeStage), the rest by three sub-agents from raw text. Ranking: semantic insensitivity (novelty) > filter–policy mismatch (feasibility) > safety–performance collapse (not established as a general failure; the ManiPhysicsBench 70.8 → 38.9 figure is confounded — correction added to `notes/phase0_semantic.md`). Owner decisions pending, including whether the Gate-0 rule in CLAUDE.md/plan.md is replaced by this framing. |
 | 2026-11-11 | Phase-0 novelty and necessity check written: `notes/phase0_semantic.md` (paper study only; nothing built, collected or trained). Five literature passes through 2026-11-11, about 75 papers opened at primary sources via a summarising fetch tool (quotes not compared with PDFs; verification level marked per entry). No paper does the whole candidate; the uncovered claims (evidence sufficiency, targeted safety question) do not need a VLA; the action-level claims are covered piecewise and the nearest measured comparisons (OSMA-Bench 2610.34674, ManiPhysicsBench 2610.02802, SafeStage 2609.21223) favour the modular side. One task not ruled out on paper (graded contact in clutter). Recommendation: close as a VLA paper; owner decision pending. |
