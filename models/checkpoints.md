@@ -10,7 +10,10 @@ Large files live in the HuggingFace cache (`~/.cache/huggingface/hub`), never in
 
 Not downloaded (Month 1 is π0.5 only): `lerobot/pi0_libero_base`, `lerobot/pi0_libero_finetuned_v044` (π0, SimpleVLA-Guard backbone; fetch when reproducing the guard).
 
-Tokenizer: `google/paligemma-3b-pt-224` (gated; accepted on the project HF account).
+Tokenizer: `google/paligemma-3b-pt-224` (gated). Licence accepted by the owner on 2026-11-11 for the HF account this
+machine is logged into; verified the same day by downloading `tokenizer.json`, `tokenizer_config.json`,
+`tokenizer.model`, `special_tokens_map.json` and `added_tokens.json` (snapshot `35e4f464`). Before that date every
+request returned 403, so the earlier statement here that it was already accepted was wrong.
 
 ## Month-1 selection
 
@@ -19,7 +22,18 @@ Tokenizer: `google/paligemma-3b-pt-224` (gated; accepted on the project HF accou
 forward hooks on `gemma_expert.model.layers[i]` and `action_out_proj` fire once per flow step (10 per chunk);
 pre-velocity tensor is (B, 50, 1024) as in RedVLA appendix E.
 
-LIBERO smoke test (libero_spatial tasks 0–2, 1 episode each, seed 1000, n_action_steps=10) is **blocked** on the
-gated `google/paligemma-3b-pt-224` tokenizer (HF account `misaka1006` has not accepted it). Selection deferred until
-the smoke test runs. Prior: `pi05_libero_finetuned_v044` (documented 97.5 % avg on LeRobot's eval stack); `base` is
+LIBERO smoke test (libero_spatial tasks 0–2, 1 episode each, seed 1000, n_action_steps=10) was blocked on the gated
+tokenizer until 2026-11-11 (see above); the tokenizer is now available, but the smoke test itself has **not been run**
+and the selection is still deferred. Prior: `pi05_libero_finetuned_v044` (documented 97.5 % avg on LeRobot's eval stack); `base` is
 the PI-original conversion and the closer match to RedVLA's checkpoint lineage.
+
+## S0a downloads (2026-11-11)
+
+| Id | Revision | Size | Note |
+|---|---|---|---|
+| `lerobot/pi05_robocasa` | `3206f645` | 9.35 GB bf16 | base `lerobot/pi05_base`; state/action dimension order differs from the `pepijn223/robocasa_*` datasets — see `results/phase1/s0a/report.md` |
+| `lerobot/pi05_droid` | `72824c0a` | 16.57 GB fp32 | ships no normaliser statistics and no model card; not usable with `lerobot/droid_100` as is — same report |
+
+Measured in S0a (bf16, `compile_model=false`, batch 1): 0.154 s per 50-step chunk and 8.87 GiB peak for both
+`pi05_libero_finetuned_v044` and `pi05_robocasa`. `PI05Policy.from_pretrained(repo, compile_model=False)` does not
+override the checkpoint config (the LIBERO checkpoint compiled, 276 s); pass a modified `config=` instead.

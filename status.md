@@ -3,8 +3,9 @@
 **Branch:** `semantic-obligations` · **Active plan:** `plan.md` (Phase 0 only) · **Brief:** `notes/new_direction_brief.md`
 **Last updated:** 2026-11-11
 **Current phase:** **Phase 0.** Direction narrowed to the semantic-to-action coupling hypothesis (owner, 2026-11-11). No scene building, no running models, no fine-tuning.
-**Next step:** stage **S0a** (open-loop smoke pilot, `notes/phase1_coupling_proposal.md` §9) is approved by the owner
-and **blocked on the PaliGemma tokenizer licence**. Nothing has been downloaded or run. S1, S0b and S2 are not approved.
+**Next step:** stage **S0a** stopped at its checks on 2026-11-11 (`results/phase1/s0a/report.md`): LIBERO control
+passes; `pi05_robocasa` and `pi05_droid` fail. No 2×2 effect was computed. Waiting for the owner's decision on how to
+repair the two failing checkpoints. S1, S0b and S2 are not approved.
 
 ---
 
@@ -37,8 +38,10 @@ Not done and not planned: the 50-branch human audit (cancelled, resumable), the 
 
 - [x] Owner decision on `notes/phase0_vla_native.md` §6: semantic-to-action coupling; baseline rule replaced (2026-11-11).
 - [x] Owner confirmation of the proposal's open points and go-ahead for stage **S0a only** (2026-11-11, revision 2).
-- [ ] **PaliGemma tokenizer** (`google/paligemma-3b-pt-224`): 403 GatedRepoError for the account this machine is logged into, not in the cache (checked 2026-11-11). Blocks S0a. Owner action: accept the licence on that account, or log this machine into the account that has.
-- [ ] Disk: 75 GB free on `/home`; S0a needs 29.03 GB, S1 models a further 26.19 GB.
+- [x] PaliGemma tokenizer: licence accepted by the owner; download verified 2026-11-11.
+- [ ] **`pi05_robocasa`**: state/action dimension order of the checkpoint differs from the `pepijn223/robocasa_*` datasets (and from the pinned LeRobot RoboCasa wrapper); predicted vs recorded action r = −0.15. Permutation hypothesis from statistics, untested. Owner decision needed.
+- [ ] **`pi05_droid`**: no normaliser statistics in the checkpoint repo; `lerobot/droid_100` has Cartesian state/actions, no joint positions, and only 7 suitable episodes. Owner decision needed.
+- [ ] Disk: 45.5 GB free on `/home` after the S0a downloads (75.11 GB before); S1 models would need a further 26.19 GB, which would go below the 40 GB floor.
 - [ ] `robocasa` is not installed and its assets are not downloaded; no DROID simulator in the stack (S2 on RoboCasa needs the first; the DROID checkpoint is open loop only).
 - [x] Owner decision on `notes/phase0_semantic.md` §7: superseded by the VLA-native framing (2026-11-11).
 - [ ] CLEAR manuscript is not in the repo and no public version was found; the CLEAR row and boundary table are unverified against the paper.
@@ -67,3 +70,4 @@ Not done and not planned: the 50-branch human audit (cancelled, resumable), the 
 | 2026-11-03 | Owner decisions applied. Evidence whitelist in `.gitignore`: `report.md`, `summary.json` and figures of `results/phase1/full_v3`, `demo600_report`, `pilot` only (80 files, 9.2 MB). Removed from the branch: `claude_code_prompt_feasibility.md`, `notes/proposed_phase1_spec.{md,patch}`, `notes/week1_pi0_options.md`, `notes/week2_perturbations_libero.md`. Deleted from disk: npz time series of the eight pre-sweep demo dirs (results/ 1.5 GB → 84 MB), untracked `probing/` leftovers (16 MB), project `__pycache__` dirs, pip cache (38 GB → 32 MB). `~/.cache/huggingface` untouched. Both sweeps kept; one-object regeneration check: see next line. |
 | 2026-11-03 | Branch `semantic-obligations` set up for the new direction (owner's brief in `notes/new_direction_brief.md`). `plan.md` → `docs/archive/plan_feasibility_v1.md`, `plan_v0.1.md` → `docs/archive/plan_intent_evidence_v0.1.md`; new Phase-0 `plan.md`; `status.md` and `CLAUDE.md` rewritten; `notes/cleanup_proposal.md` written (data 15 GB, results 1.5 GB, third_party 174 MB, .venv 8.7 GB; nothing deleted). Tracking of `results/phase1` reports, summaries and figures waits on the owner: the full set is 46 MB, over the 20 MB limit. |
 | 2026-11-03 | Repo published to GitHub (`origin`, owner-created). Feasibility line closed; history of that project is in the previous `status.md` at tag `active-probe-final` / commit 16e6442. |
+| 2026-11-11 | S0a run, stopped at the checks (owner decision 4). Tokenizer download verified; `models/checkpoints.md` corrected. Downloaded the three checkpoints' worth of files and four frame subsets (free disk 75.11 → 45.87 GB). Config, texts, units and pass criteria committed (`0ea550a`) before the first forward pass. Ran cells A0, A, A′ only: 720 passes on `pi05_libero` and 720 on `pi05_robocasa` (0.154 s per pass, 8.87 GiB peak, bit-identical repeats); none on `pi05_droid`. LIBERO control passes all checks. `pi05_robocasa` fails de-normalisation / observation layout (r = −0.15 vs recorded actions; saturated state tokens; statistics fit a permuted dimension order). `pi05_droid` fails observation keys, de-normalisation (no statistics shipped), speed and the ≥ 8 suitable-episode check (7). Cells B, C, D not run; no 2×2 effects, no power-analysis variances. `results/phase1/s0a/report.md`, `summary.json`. |

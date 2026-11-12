@@ -93,7 +93,10 @@ def main():
     # ---- model ------------------------------------------------------------------------------------------------
     torch.cuda.reset_peak_memory_stats()
     t0 = time.time()
-    policy = PI05Policy.from_pretrained(ck["repo"], dtype="bfloat16", compile_model=False, device="cuda")
+    from lerobot.configs.policies import PreTrainedConfig
+    pcfg = PreTrainedConfig.from_pretrained(ck["repo"])
+    pcfg.dtype, pcfg.compile_model, pcfg.device = "bfloat16", False, "cuda"   # as configs/pi05_libero.yaml
+    policy = PI05Policy.from_pretrained(ck["repo"], config=pcfg)
     policy.eval()
     pre, post = make_pre_post_processors(policy.config, pretrained_path=ck["repo"])
     load_s = time.time() - t0
@@ -148,7 +151,7 @@ def main():
                                 "p95": float(np.percentile(times, 95)), "first": float(times[0])},
             "wall_s": time.time() - t0, "peak_vram_gib": torch.cuda.max_memory_allocated() / 2**30,
             "chunk_shape": list(chunks_n[0].shape), "tokenizer_max_length": tok.max_length,
-            "torch": torch.__version__, "gpu": torch.cuda.get_device_name(0), "rows": rows,
+            "compile_model": bool(policy.config.compile_model), "dtype": policy.config.dtype, "torch": torch.__version__, "gpu": torch.cuda.get_device_name(0), "rows": rows,
             "tok_rows": tok_rows}
     json.dump(meta, open(out / f"{args.ckpt}_{args.stage}.json", "w"), indent=1)
     np.savez_compressed(out / f"{args.ckpt}_{args.stage}.npz", norm=np.stack(chunks_n), denorm=np.stack(chunks_d))

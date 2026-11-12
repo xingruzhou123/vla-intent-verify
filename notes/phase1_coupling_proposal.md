@@ -410,6 +410,9 @@ analysis. **No decision-rule outcome is read from S0a.**
 
 ### 9.5 Blocker — PaliGemma tokenizer
 
+**Resolved 2026-11-11:** the owner accepted the licence and the tokenizer download was verified. S0a then ran and
+stopped at its checks; see `results/phase1/s0a/report.md`. The paragraph below is the state before that.
+
 Checked on 2026-11-11 with the logged-in Hugging Face account, metadata request only: `tokenizer.json`,
 `tokenizer_config.json` and `tokenizer.model` of `google/paligemma-3b-pt-224` all return **403 GatedRepoError**, and
 none of them is in the local cache. `models/checkpoints.md` says the licence was "accepted on the project HF account",

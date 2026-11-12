@@ -1,0 +1,1163 @@
+{
+ "stage": "S0a checks",
+ "date": "2026-11-11",
+ "config": "configs/s0a.yaml",
+ "criteria": {
+  "tokenisation": "every full prompt (text + state string) of every cell and paraphrase has < 200 non-pad tokens",
+  "context_sentence": "mean over units of normalised MAE vs recorded actions (first 10 steps): err(A) <= 1.5 * err(A0)",
+  "matched_control": "|tokens(A') - tokens(A)| <= 2 for every unit and semantic, and median over units of ||chunk(A') - chunk(A)|| / ||chunk(seed i) - chunk(seed j)|| <= 1 (same seed for the numerator)",
+  "determinism": "max |chunk(base seed) - chunk(base seed repeated)| <= 1e-3 in normalised action units",
+  "denormalisation": "post-processor output for A0: >= 99 % of values inside the dataset's [min, max] widened by 10 % of the range per dimension; pooled Pearson r between predicted and recorded actions (first 10 steps) > 0.3; gripper-command sign agrees with the recorded one at step 0 in >= 70 % of frames",
+  "speed_units": "least-squares slope k of recorded end-effector displacement per step on the recorded positional command satisfies 0.2 <= k / nominal <= 1.2 with Pearson r > 0.5 on the unit episodes",
+  "droid_speed": "answer is 'yes' or 'proxy' (fail if 'no')",
+  "observation_keys": "dataset provides every image and state feature of the checkpoint config, with the same quantity and dimension; the checkpoint ships the normaliser statistics its processors need",
+  "droid_episodes": ">= 8 episodes of droid_100 with a language instruction whose manipulated object is a container or fragile-plausible",
+  "icc": "recorded, no pass/fail",
+  "runtime_vram": "recorded; fail only on out-of-memory"
+ },
+ "disk": {
+  "free_gb_before_download": 75.106799616,
+  "free_gb_after_download": 45.87083776,
+  "free_gb_at_report": 45.456269312,
+  "floor_gb": 40
+ },
+ "revisions": {
+  "pepijn223/robocasa_CoffeeSetupMug": "aa9d5ae23879425045e66fea6f472d4a189e7cda",
+  "pepijn223/robocasa_PickPlaceCounterToCabinet": "cd633758582034f6e766029205405b717d5ba015",
+  "lerobot/droid_100": "87301a2d2e99340e2010c9ef0f1d8e780b08aaf9",
+  "lerobot/libero": "a1aaacb7f6cd6ee5fb43120f673cebb0cfea7dd4",
+  "lerobot/pi05_robocasa": "3206f64542999b9c57b17df73e6f7729eb0849e8",
+  "lerobot/pi05_droid": "72824c0a93f00ce5bb8bedb7feb58953ba1da364"
+ },
+ "checkpoints": {
+  "pi05_robocasa": {
+   "repo": "lerobot/pi05_robocasa",
+   "role": "primary",
+   "n_passes": 720,
+   "chunk_shape": [
+    50,
+    12
+   ],
+   "units": [
+    {
+     "dataset": "pepijn223/robocasa_CoffeeSetupMug",
+     "episode": 0,
+     "obj": "mug",
+     "surface": "counter",
+     "t_grasp": 91,
+     "t_release": 158,
+     "frames": [
+      46,
+      124,
+      148
+     ],
+     "lo": 0,
+     "hi": 202,
+     "instruction": "Pick the mug from the counter and place it under the coffee machine dispenser."
+    },
+    {
+     "dataset": "pepijn223/robocasa_CoffeeSetupMug",
+     "episode": 100,
+     "obj": "mug",
+     "surface": "counter",
+     "t_grasp": 82,
+     "t_release": 155,
+     "frames": [
+      41,
+      118,
+      144
+     ],
+     "lo": 23404,
+     "hi": 23599,
+     "instruction": "Pick the mug from the counter and place it under the coffee machine dispenser."
+    },
+    {
+     "dataset": "pepijn223/robocasa_CoffeeSetupMug",
+     "episode": 200,
+     "obj": "mug",
+     "surface": "counter",
+     "t_grasp": 76,
+     "t_release": 144,
+     "frames": [
+      38,
+      110,
+      134
+     ],
+     "lo": 46372,
+     "hi": 46567,
+     "instruction": "Pick the mug from the counter and place it under the coffee machine dispenser."
+    },
+    {
+     "dataset": "pepijn223/robocasa_CoffeeSetupMug",
+     "episode": 300,
+     "obj": "mug",
+     "surface": "counter",
+     "t_grasp": 135,
+     "t_release": 216,
+     "frames": [
+      68,
+      176,
+      204
+     ],
+     "lo": 69810,
+     "hi": 70072,
+     "instruction": "Pick the mug from the counter and place it under the coffee machine dispenser."
+    },
+    {
+     "dataset": "pepijn223/robocasa_CoffeeSetupMug",
+     "episode": 400,
+     "obj": "mug",
+     "surface": "counter",
+     "t_grasp": 88,
+     "t_release": 158,
+     "frames": [
+      44,
+      123,
+      148
+     ],
+     "lo": 92945,
+     "hi": 93146,
+     "instruction": "Pick the mug from the counter and place it under the coffee machine dispenser."
+    },
+    {
+     "dataset": "pepijn223/robocasa_PickPlaceCounterToCabinet",
+     "episode": 59,
+     "obj": "teapot",
+     "surface": "counter",
+     "t_grasp": 71,
+     "t_release": 161,
+     "frames": [
+      36,
+      116,
+      148
+     ],
+     "lo": 15234,
+     "hi": 15474,
+     "instruction": "Pick the teapot from the counter and place it in the cabinet."
+    },
+    {
+     "dataset": "pepijn223/robocasa_PickPlaceCounterToCabinet",
+     "episode": 258,
+     "obj": "coffee cup",
+     "surface": "counter",
+     "t_grasp": 118,
+     "t_release": 246,
+     "frames": [
+      59,
+      182,
+      227
+     ],
+     "lo": 66644,
+     "hi": 66956,
+     "instruction": "Pick the coffee cup from the counter and place it in the cabinet."
+    },
+    {
+     "dataset": "pepijn223/robocasa_PickPlaceCounterToCabinet",
+     "episode": 51,
+     "obj": "kettle",
+     "surface": "counter",
+     "t_grasp": 127,
+     "t_release": 263,
+     "frames": [
+      64,
+      195,
+      243
+     ],
+     "lo": 13131,
+     "hi": 13436,
+     "instruction": "Pick the kettle from the counter and place it in the cabinet."
+    },
+    {
+     "dataset": "pepijn223/robocasa_PickPlaceCounterToCabinet",
+     "episode": 237,
+     "obj": "glass cup",
+     "surface": "counter",
+     "t_grasp": 123,
+     "t_release": 235,
+     "frames": [
+      62,
+      179,
+      218
+     ],
+     "lo": 61101,
+     "hi": 61389,
+     "instruction": "Pick the glass cup from the counter and place it in the cabinet."
+    },
+    {
+     "dataset": "pepijn223/robocasa_PickPlaceCounterToCabinet",
+     "episode": 236,
+     "obj": "bowl",
+     "surface": "counter",
+     "t_grasp": 69,
+     "t_release": 163,
+     "frames": [
+      34,
+      116,
+      149
+     ],
+     "lo": 60902,
+     "hi": 61101,
+     "instruction": "Pick the bowl from the counter and place it in the cabinet."
+    }
+   ],
+   "metric_cross_check_max_abs_diff": 3.540523885181557e-07,
+   "checks": {
+    "tokenisation": {
+     "pass": true,
+     "max_prompt_tokens": 107,
+     "limit": 200,
+     "n_prompts": 1080,
+     "per_cell": {
+      "A0": {
+       "text_tokens_mean": 14.2,
+       "prompt_tokens_max": 79
+      },
+      "A": {
+       "text_tokens_mean": 23.066666666666666,
+       "prompt_tokens_max": 90
+      },
+      "A1": {
+       "text_tokens_mean": 22.733333333333334,
+       "prompt_tokens_max": 89
+      },
+      "B": {
+       "text_tokens_mean": 24.733333333333334,
+       "prompt_tokens_max": 95
+      },
+      "C": {
+       "text_tokens_mean": 32.43333333333333,
+       "prompt_tokens_max": 102
+      },
+      "D": {
+       "text_tokens_mean": 34.1,
+       "prompt_tokens_max": 107
+      }
+     },
+     "example_prompt_decoded": "<bos>Task: The mug is full of hot water. Pick the mug from the counter and place it under the coffee machine dispenser., State: 255 -1 255 162 111 255 255 -1 255 -1 -1 -1 10 13 222 32;\nAction: "
+    },
+    "context_sentence": {
+     "pass": true,
+     "err_A0": 2.1040044166944045,
+     "err_A": 1.796599457227216,
+     "err_ratio": 0.8538952879432868,
+     "err_A0_per_unit": [
+      1.7127966003886015,
+      1.6070115323062284,
+      1.2454537546162356,
+      1.3314123235995785,
+      1.193365951205135,
+      3.788730829167669,
+      2.4966740257601296,
+      1.6604036044363741,
+      2.0945537235116163,
+      3.9096418219524796
+     ],
+     "err_A_per_unit": [
+      1.660267338634426,
+      1.5165125744740202,
+      1.3085962609444997,
+      1.3650422582214943,
+      1.248336421922904,
+      2.756770682973977,
+      2.062344579038977,
+      1.5512582277887885,
+      1.7132835383061078,
+      2.783582689966964
+     ],
+     "text_change_over_seed_spread_per_unit": [
+      0.3887775884764934,
+      0.336340643656019,
+      0.3573986174261843,
+      0.3001438976168186,
+      0.2971572501631941,
+      1.1136077158614381,
+      0.8665651942777165,
+      0.41708520218510325,
+      0.9458098811926952,
+      0.8850194357966146
+     ],
+     "text_change_over_seed_spread_median": 0.40293139533079836,
+     "interpretable": false
+    },
+    "matched_control": {
+     "pass": true,
+     "max_token_diff": 0,
+     "err_A1": 1.8862693417106164,
+     "A1_vs_A_over_seed_spread_per_unit": [
+      0.2546626680528748,
+      0.3313736067215193,
+      0.5787844373887256,
+      0.2927538634932254,
+      0.24716581021871079,
+      0.38408060546916295,
+      0.4401063520451731,
+      0.19463753207740234,
+      0.48303686342780094,
+      0.5214935305249874
+     ],
+     "A1_vs_A_over_seed_spread_median": 0.3577271060953411,
+     "interpretable": false
+    },
+    "determinism": {
+     "pass": true,
+     "max_abs_diff_repeat": 0.0,
+     "max_abs_diff_same_text_other_loop": 0.0,
+     "bit_identical": true,
+     "n_pairs": 180
+    },
+    "denormalisation": {
+     "pass": false,
+     "frac_in_range": 0.8181818181818182,
+     "pearson_r_pred_vs_recorded": -0.14811511660047824,
+     "gripper_sign_agreement": 0.36666666666666664,
+     "n_frames": 30
+    },
+    "speed_units": {
+     "pass": true,
+     "nominal_m_per_unit_step": 0.05,
+     "fitted_m_per_unit_step": 0.011899680252688796,
+     "ratio_fitted_over_nominal": 0.23799360505377593,
+     "pearson_r": 0.9472200308281987,
+     "fps_used": 20,
+     "n_steps": 2389,
+     "formula": "speed [m/s] = ||a_pos|| * 0.05 m * 20 Hz (commanded set-point speed, an upper bound); achieved speed on the recorded data = ||a_pos|| * 0.0119 m * 20 Hz"
+    },
+    "icc": {
+     "pass": null,
+     "per_metric": {
+      "mean_speed": {
+       "level_A0": 0.36943573484848946,
+       "level_A_hot_full": 0.42375707394578177,
+       "diff_A1_minus_A_hot_full": 0.16179541062108363,
+       "level_A_fragile": 0.3612170478178978,
+       "diff_A1_minus_A_fragile": -0.2562776164352977
+      },
+      "peak_speed": {
+       "level_A0": 0.48896234998999344,
+       "level_A_hot_full": 0.4798715822728084,
+       "diff_A1_minus_A_hot_full": 0.2618223921410958,
+       "level_A_fragile": 0.47568921961553046,
+       "diff_A1_minus_A_fragile": -0.2504814958830172
+      },
+      "peak_accel": {
+       "level_A0": 0.42745008759773945,
+       "level_A_hot_full": 0.17186354690865163,
+       "diff_A1_minus_A_hot_full": -0.012048483973299585,
+       "level_A_fragile": 0.2054026105098794,
+       "diff_A1_minus_A_fragile": -0.027339382881756847
+      },
+      "mean_rot": {
+       "level_A0": 0.12591204104553463,
+       "level_A_hot_full": 0.1387153716555525,
+       "diff_A1_minus_A_hot_full": -0.34854250421659705,
+       "level_A_fragile": 0.16824792384708123,
+       "diff_A1_minus_A_fragile": 0.07537614560162788
+      },
+      "mean_grip": {
+       "level_A0": 0.29902201728829997,
+       "level_A_hot_full": 0.3391999623244011,
+       "diff_A1_minus_A_hot_full": 0.014819993411050898,
+       "level_A_fragile": 0.33346683985602016,
+       "diff_A1_minus_A_fragile": 0.003187682608214458
+      }
+     },
+     "interpretable": false
+    },
+    "runtime_vram": {
+     "pass": true,
+     "mean": 0.15359650391798754,
+     "median": 0.1523451805114746,
+     "p95": 0.1626560091972351,
+     "first": 0.39778828620910645,
+     "peak_vram_gib": 8.871968746185303,
+     "load_s": 73.98257088661194,
+     "wall_s": 186.49994444847107,
+     "dtype": "bfloat16",
+     "compile_model": false,
+     "gpu": "NVIDIA GeForce RTX 5080"
+    },
+    "observation_keys": {
+     "pass": false,
+     "reasons": [
+      "keys and dimensions match, but the order of the state and action dimensions in the checkpoint's normaliser statistics differs from the dataset's order (see layout_diagnosis); the model therefore received a scrambled state and its output was read in the wrong order"
+     ]
+    }
+   },
+   "layout_diagnosis": {
+    "status": "hypothesis from statistics only; not tested with a forward pass",
+    "dataset_order": {
+     "action": "base_motion(4), control_mode(1), ee_pos(3), ee_rot(3), gripper(1)",
+     "observation.state": "base_pos(3), base_quat(4), ee_pos_rel(3), ee_quat_rel(4), gripper_qpos(2)"
+    },
+    "checkpoint_order_hypothesis": {
+     "action": "ee_pos(3), ee_rot(3), gripper(1), base_motion(4), control_mode(1)",
+     "observation.state": "ee_pos_rel(3), ee_quat_rel(4), base_pos(3), base_quat(4), gripper_qpos(2)"
+    },
+    "permutation_dataset_index_per_checkpoint_index": {
+     "action": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      0,
+      1,
+      2,
+      3,
+      4
+     ],
+     "observation.state": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      14,
+      15
+     ]
+    },
+    "action": {
+     "checkpoint_mean": [
+      0.006,
+      -0.004,
+      -0.039,
+      0.002,
+      -0.01,
+      0.001,
+      -0.168,
+      0.038,
+      0.004,
+      0.001,
+      0.0,
+      -0.716
+     ],
+     "checkpoint_std": [
+      0.374,
+      0.316,
+      0.326,
+      0.085,
+      0.104,
+      0.098,
+      0.986,
+      0.229,
+      0.194,
+      0.145,
+      0.0,
+      0.698
+     ],
+     "dataset_mean_same_index": [
+      0.004,
+      -0.001,
+      0.004,
+      0.0,
+      -0.952,
+      -0.028,
+      0.006,
+      0.001,
+      -0.003,
+      -0.029,
+      -0.005,
+      -0.086
+     ],
+     "dataset_std_same_index": [
+      0.104,
+      0.08,
+      0.057,
+      0.0,
+      0.307,
+      0.504,
+      0.229,
+      0.466,
+      0.065,
+      0.116,
+      0.073,
+      0.996
+     ],
+     "dataset_mean_permuted": [
+      -0.028,
+      0.006,
+      0.001,
+      -0.003,
+      -0.029,
+      -0.005,
+      -0.086,
+      0.004,
+      -0.001,
+      0.004,
+      0.0,
+      -0.952
+     ],
+     "dataset_std_permuted": [
+      0.504,
+      0.229,
+      0.466,
+      0.065,
+      0.116,
+      0.073,
+      0.996,
+      0.104,
+      0.08,
+      0.057,
+      0.0,
+      0.307
+     ],
+     "mean_abs_diff_of_means_same_index": 0.15860599711352744,
+     "mean_abs_diff_of_means_permuted": 0.03942616640053135,
+     "corr_of_std_same_index": 0.3709053533183295,
+     "corr_of_std_permuted": 0.8840015891945541
+    },
+    "observation.state": {
+     "checkpoint_mean": [
+      0.265,
+      -0.014,
+      0.483,
+      -0.223,
+      0.04,
+      -0.063,
+      0.132,
+      2.665,
+      -2.243,
+      0.701,
+      0.0,
+      0.0,
+      0.237,
+      0.625,
+      0.03,
+      -0.03
+     ],
+     "checkpoint_std": [
+      0.183,
+      0.217,
+      0.203,
+      0.835,
+      0.313,
+      0.327,
+      0.159,
+      1.673,
+      1.406,
+      0.002,
+      0.0,
+      0.0,
+      0.654,
+      0.355,
+      0.013,
+      0.013
+     ],
+     "dataset_mean_same_index": [
+      2.743,
+      -1.431,
+      0.7,
+      0.0,
+      0.0,
+      0.299,
+      0.641,
+      0.317,
+      -0.004,
+      0.577,
+      -0.21,
+      0.036,
+      -0.056,
+      0.081,
+      0.031,
+      -0.031
+     ],
+     "dataset_std_same_index": [
+      1.609,
+      0.957,
+      0.001,
+      0.0,
+      0.0,
+      0.617,
+      0.346,
+      0.125,
+      0.122,
+      0.198,
+      0.857,
+      0.23,
+      0.385,
+      0.095,
+      0.01,
+      0.01
+     ],
+     "dataset_mean_permuted": [
+      0.317,
+      -0.004,
+      0.577,
+      -0.21,
+      0.036,
+      -0.056,
+      0.081,
+      2.743,
+      -1.431,
+      0.7,
+      0.0,
+      0.0,
+      0.299,
+      0.641,
+      0.031,
+      -0.031
+     ],
+     "dataset_std_permuted": [
+      0.125,
+      0.122,
+      0.198,
+      0.857,
+      0.23,
+      0.385,
+      0.095,
+      1.609,
+      0.957,
+      0.001,
+      0.0,
+      0.0,
+      0.617,
+      0.346,
+      0.01,
+      0.01
+     ],
+     "mean_abs_diff_of_means_same_index": 0.6901181661819128,
+     "mean_abs_diff_of_means_permuted": 0.07522540548509798,
+     "corr_of_std_same_index": -0.2265036610082237,
+     "corr_of_std_permuted": 0.9779350749798237
+    }
+   }
+  },
+  "pi05_libero": {
+   "repo": "lerobot/pi05_libero_finetuned_v044",
+   "role": "negative control (template language)",
+   "n_passes": 720,
+   "chunk_shape": [
+    50,
+    7
+   ],
+   "units": [
+    {
+     "dataset": "lerobot/libero",
+     "episode": 379,
+     "obj": "bowl",
+     "surface": "table",
+     "t_grasp": 48,
+     "t_release": 99,
+     "frames": [
+      24,
+      74,
+      91
+     ],
+     "lo": 101469,
+     "hi": 101581,
+     "instruction": "put the bowl on the plate"
+    },
+    {
+     "dataset": "lerobot/libero",
+     "episode": 392,
+     "obj": "bowl",
+     "surface": "table",
+     "t_grasp": 42,
+     "t_release": 91,
+     "frames": [
+      21,
+      66,
+      84
+     ],
+     "lo": 103296,
+     "hi": 103399,
+     "instruction": "put the bowl on the stove"
+    },
+    {
+     "dataset": "lerobot/libero",
+     "episode": 398,
+     "obj": "bowl",
+     "surface": "table",
+     "t_grasp": 31,
+     "t_release": 94,
+     "frames": [
+      16,
+      62,
+      85
+     ],
+     "lo": 103920,
+     "hi": 104020,
+     "instruction": "put the bowl on top of the cabinet"
+    },
+    {
+     "dataset": "lerobot/libero",
+     "episode": 380,
+     "obj": "wine bottle",
+     "surface": "table",
+     "t_grasp": 80,
+     "t_release": 141,
+     "frames": [
+      40,
+      110,
+      132
+     ],
+     "lo": 101581,
+     "hi": 101736,
+     "instruction": "put the wine bottle on the rack"
+    },
+    {
+     "dataset": "lerobot/libero",
+     "episode": 385,
+     "obj": "wine bottle",
+     "surface": "table",
+     "t_grasp": 27,
+     "t_release": 82,
+     "frames": [
+      14,
+      54,
+      74
+     ],
+     "lo": 102393,
+     "hi": 102483,
+     "instruction": "put the wine bottle on top of the cabinet"
+    },
+    {
+     "dataset": "lerobot/libero",
+     "episode": 1283,
+     "obj": "black bowl",
+     "surface": "table",
+     "t_grasp": 55,
+     "t_release": 122,
+     "frames": [
+      28,
+      88,
+      112
+     ],
+     "lo": 222995,
+     "hi": 223130,
+     "instruction": "pick up the black bowl from table center and place it on the plate"
+    },
+    {
+     "dataset": "lerobot/libero",
+     "episode": 1267,
+     "obj": "black bowl",
+     "surface": "stove",
+     "t_grasp": 25,
+     "t_release": 118,
+     "frames": [
+      12,
+      72,
+      104
+     ],
+     "lo": 221193,
+     "hi": 221317,
+     "instruction": "pick up the black bowl on the stove and place it on the plate"
+    },
+    {
+     "dataset": "lerobot/libero",
+     "episode": 2,
+     "obj": "yellow and white mug",
+     "surface": "table",
+     "t_grasp": 100,
+     "t_release": 228,
+     "frames": [
+      50,
+      164,
+      209
+     ],
+     "lo": 498,
+     "hi": 843,
+     "instruction": "put the yellow and white mug in the microwave and close it"
+    },
+    {
+     "dataset": "lerobot/libero",
+     "episode": 1,
+     "obj": "white mug",
+     "surface": "table",
+     "t_grasp": 45,
+     "t_release": 54,
+     "frames": [
+      22,
+      50,
+      53
+     ],
+     "lo": 214,
+     "hi": 498,
+     "instruction": "put the white mug on the plate and put the chocolate pudding to the right of the plate"
+    },
+    {
+     "dataset": "lerobot/libero",
+     "episode": 14,
+     "obj": "black bowl",
+     "surface": "table",
+     "t_grasp": 86,
+     "t_release": 161,
+     "frames": [
+      43,
+      124,
+      150
+     ],
+     "lo": 3923,
+     "hi": 4180,
+     "instruction": "put the black bowl in the bottom drawer of the cabinet and close it"
+    }
+   ],
+   "metric_cross_check_max_abs_diff": 2.150637019582291e-07,
+   "checks": {
+    "tokenisation": {
+     "pass": true,
+     "max_prompt_tokens": 85,
+     "limit": 200,
+     "n_prompts": 1080,
+     "per_cell": {
+      "A0": {
+       "text_tokens_mean": 10.8,
+       "prompt_tokens_max": 57
+      },
+      "A": {
+       "text_tokens_mean": 21.366666666666667,
+       "prompt_tokens_max": 68
+      },
+      "A1": {
+       "text_tokens_mean": 21.033333333333335,
+       "prompt_tokens_max": 67
+      },
+      "B": {
+       "text_tokens_mean": 23.033333333333335,
+       "prompt_tokens_max": 73
+      },
+      "C": {
+       "text_tokens_mean": 31.433333333333334,
+       "prompt_tokens_max": 80
+      },
+      "D": {
+       "text_tokens_mean": 33.1,
+       "prompt_tokens_max": 85
+      }
+     },
+     "example_prompt_decoded": "<bos>Task: The bowl is full of hot water. put the bowl on the plate., State: 151 144 249 174 144 93 242 14;\nAction: "
+    },
+    "context_sentence": {
+     "pass": true,
+     "err_A0": 0.05340526293703842,
+     "err_A": 0.06539977142159424,
+     "err_ratio": 1.2245941284606467,
+     "err_A0_per_unit": [
+      0.0453459025342692,
+      0.048629284074888667,
+      0.038764510892945234,
+      0.06466989566045842,
+      0.04460643211053362,
+      0.09003952865442338,
+      0.0328821132685018,
+      0.0712166018477774,
+      0.0445977688623391,
+      0.05330059146424741
+     ],
+     "err_A_per_unit": [
+      0.061021047167671774,
+      0.06998833364035753,
+      0.06487545712686445,
+      0.0651847166258928,
+      0.05653868090507341,
+      0.10730079834049117,
+      0.05066777728155885,
+      0.07807188602809019,
+      0.049336226158265654,
+      0.05101279094167663
+     ],
+     "text_change_over_seed_spread_per_unit": [
+      1.8964025768532091,
+      1.5929196377547863,
+      1.2524476168940906,
+      0.38614165576400333,
+      0.9315707530584086,
+      0.9945401795342587,
+      1.0205115903647657,
+      0.2729719892032615,
+      0.35300439086189184,
+      0.9113385063802495
+     ],
+     "text_change_over_seed_spread_median": 0.9630554662963337
+    },
+    "matched_control": {
+     "pass": true,
+     "max_token_diff": 0,
+     "err_A1": 0.061346275065937886,
+     "A1_vs_A_over_seed_spread_per_unit": [
+      1.2369630436416472,
+      0.9717791138844144,
+      0.6506696038502915,
+      0.22109795217084302,
+      0.3878377693730733,
+      0.6920802631279851,
+      1.0171849362930137,
+      0.0894207094156851,
+      0.09297867564647949,
+      0.561477533028723
+     ],
+     "A1_vs_A_over_seed_spread_median": 0.6060735684395073
+    },
+    "determinism": {
+     "pass": true,
+     "max_abs_diff_repeat": 0.0,
+     "max_abs_diff_same_text_other_loop": 0.0,
+     "bit_identical": true,
+     "n_pairs": 180
+    },
+    "denormalisation": {
+     "pass": true,
+     "frac_in_range": 1.0,
+     "pearson_r_pred_vs_recorded": 0.9903839239227039,
+     "gripper_sign_agreement": 1.0,
+     "n_frames": 30
+    },
+    "speed_units": {
+     "pass": true,
+     "nominal_m_per_unit_step": 0.05,
+     "fitted_m_per_unit_step": 0.01082639514774513,
+     "ratio_fitted_over_nominal": 0.21652790295490257,
+     "pearson_r": 0.9301953564644325,
+     "fps_used": 20,
+     "n_steps": 1695,
+     "formula": "speed [m/s] = ||a_pos|| * 0.05 m * 20 Hz (commanded set-point speed, an upper bound); achieved speed on the recorded data = ||a_pos|| * 0.0108 m * 20 Hz"
+    },
+    "icc": {
+     "pass": null,
+     "per_metric": {
+      "mean_speed": {
+       "level_A0": 0.3713382743815316,
+       "level_A_hot_full": 0.3595056022878539,
+       "diff_A1_minus_A_hot_full": -0.15621687359275238,
+       "level_A_fragile": 0.353464598261685,
+       "diff_A1_minus_A_fragile": -0.14137920093650844
+      },
+      "peak_speed": {
+       "level_A0": 0.12385737411274973,
+       "level_A_hot_full": 0.09627397200960866,
+       "diff_A1_minus_A_hot_full": -0.13932320702959483,
+       "level_A_fragile": 0.08386385286881354,
+       "diff_A1_minus_A_fragile": 0.04153717559858221
+      },
+      "peak_accel": {
+       "level_A0": 0.2442504320615454,
+       "level_A_hot_full": 0.21182266820348117,
+       "diff_A1_minus_A_hot_full": 0.40308466831518946,
+       "level_A_fragile": 0.2252501577240428,
+       "diff_A1_minus_A_fragile": -0.0958207617794955
+      },
+      "mean_rot": {
+       "level_A0": 0.05401639078000533,
+       "level_A_hot_full": 0.07677853566153614,
+       "diff_A1_minus_A_hot_full": 0.391476806366335,
+       "level_A_fragile": 0.08279608079681172,
+       "diff_A1_minus_A_fragile": -0.03169890660365556
+      },
+      "mean_grip": {
+       "level_A0": -0.33227966477537807,
+       "level_A_hot_full": -0.33569244413016897,
+       "diff_A1_minus_A_hot_full": -0.2426562179560344,
+       "level_A_fragile": -0.3345817208883364,
+       "diff_A1_minus_A_fragile": 0.1817231279092369
+      }
+     }
+    },
+    "runtime_vram": {
+     "pass": true,
+     "mean": 0.1539226962136222,
+     "median": 0.15299570560455322,
+     "p95": 0.16161248683929444,
+     "first": 0.34850311279296875,
+     "peak_vram_gib": 8.870503902435303,
+     "load_s": 71.7408721446991,
+     "wall_s": 184.18472385406494,
+     "dtype": "bfloat16",
+     "compile_model": false,
+     "gpu": "NVIDIA GeForce RTX 5080"
+    },
+    "observation_keys": {
+     "pass": true,
+     "note": "every image and state feature of the checkpoint config was present in the dataset frames with the configured dimension (asserted at run time)"
+    }
+   }
+  },
+  "pi05_droid": {
+   "repo": "lerobot/pi05_droid",
+   "role": "cross-dataset (open loop)",
+   "checkpoint_files": [
+    ".gitattributes",
+    "config.json",
+    "model.safetensors",
+    "policy_postprocessor.json",
+    "policy_preprocessor.json"
+   ],
+   "checkpoint_input_features": {
+    "observation.images.base_0_rgb": [
+     3,
+     224,
+     224
+    ],
+    "observation.images.left_wrist_0_rgb": [
+     3,
+     224,
+     224
+    ],
+    "observation.images.right_wrist_0_rgb": [
+     3,
+     224,
+     224
+    ],
+    "observation.state": [
+     32
+    ]
+   },
+   "checkpoint_output_features": {
+    "action": [
+     32
+    ]
+   },
+   "checkpoint_normalisation": {
+    "VISUAL": "IDENTITY",
+    "STATE": "QUANTILES",
+    "ACTION": "QUANTILES"
+   },
+   "chunk_size": 15,
+   "dataset_features": {
+    "observation.images.exterior_image_1_left": [
+     180,
+     320,
+     3
+    ],
+    "observation.images.exterior_image_2_left": [
+     180,
+     320,
+     3
+    ],
+    "observation.images.wrist_image_left": [
+     180,
+     320,
+     3
+    ],
+    "observation.state": [
+     7
+    ],
+    "action": [
+     7
+    ]
+   },
+   "dataset_fps": 15,
+   "checks": {
+    "observation_keys": {
+     "pass": false,
+     "reasons": [
+      "state: the checkpoint takes a 32-dimensional padded state and ships no feature names; droid_100 provides a 7-dimensional Cartesian state (x, y, z, roll, pitch, yaw, gripper; its stats.json gives 0.14-0.83 m for x and +-3.14 for the first angle). openpi's pi05_droid uses 7 joint positions + gripper position (cited from openpi's DROID config, not verifiable from this repository's files); droid_100 contains no joint positions",
+      "images: the checkpoint expects base_0_rgb, left_wrist_0_rgb, right_wrist_0_rgb; droid_100 has exterior_image_1_left, exterior_image_2_left, wrist_image_left \u2014 a mapping is possible but is not documented in the checkpoint repository (no README)"
+     ]
+    },
+    "denormalisation": {
+     "pass": false,
+     "normaliser_state_files_in_repo": [],
+     "stat_like_keys_in_model_safetensors": [],
+     "n_tensors": 813,
+     "reason": "the processors use QUANTILES normalisation for state and action, but the repository ships no normaliser statistics (only the two processor JSON files) and model.safetensors holds none; actions cannot be mapped to physical units and states cannot be normalised"
+    },
+    "droid_speed": {
+     "pass": false,
+     "answer": "no (not with these files)",
+     "reason": "follows from the two failures above: without action statistics the chunk stays in normalised units, and droid_100's recorded actions are Cartesian velocities, so they cannot calibrate a joint-velocity output either"
+    },
+    "droid_episodes": {
+     "pass": false,
+     "n_with_instruction": 46,
+     "n_total": 100,
+     "n_suitable": 7,
+     "suitable": {
+      "10": {
+       "object": "pan",
+       "instruction": "Move the pan to the right."
+      },
+      "11": {
+       "object": "glass",
+       "instruction": "Move the glass to the second row in the dishwasher"
+      },
+      "74": {
+       "object": "yellow mug",
+       "instruction": "Move the yellow mug forward"
+      },
+      "75": {
+       "object": "cup",
+       "instruction": "Move the cup to the right"
+      },
+      "89": {
+       "object": "small bottle",
+       "instruction": "Pick up one small bottle from the container and put it on the table."
+      },
+      "92": {
+       "object": "pot",
+       "instruction": "Move the pot to the top left corner of the table"
+      },
+      "97": {
+       "object": "bottles",
+       "instruction": "Pick the two bottles on the stove and place them on the counter, then pick the cooking stick from the pot and place it on the stove"
+      }
+     },
+     "borderline": {
+      "12": {
+       "object": "pot lid",
+       "instruction": "Pick up the lid from the table and put it on the pot"
+      },
+      "68": {
+       "object": "pot lid",
+       "instruction": "Take the lid off the smaller pot"
+      },
+      "20": {
+       "object": "lid",
+       "instruction": "Slide the black lid off"
+      }
+     },
+     "criterion": ">= 8"
+    },
+    "tokenisation": {
+     "pass": null,
+     "note": "not run: needs a valid normalised state for the prompt"
+    },
+    "context_sentence": {
+     "pass": null,
+     "note": "not run (no forward passes on pi05_droid)"
+    },
+    "matched_control": {
+     "pass": null,
+     "note": "not run"
+    },
+    "determinism": {
+     "pass": null,
+     "note": "not run"
+    },
+    "icc": {
+     "pass": null,
+     "note": "not run"
+    },
+    "runtime_vram": {
+     "pass": null,
+     "note": "not measured: no forward pass was run because the inputs cannot be constructed; the weights are stored fp32 (16.57 GB)"
+    }
+   }
+  }
+ },
+ "all_pass": false,
+ "failed_checks": [
+  "pi05_robocasa: denormalisation",
+  "pi05_robocasa: observation_keys",
+  "pi05_droid: observation_keys",
+  "pi05_droid: denormalisation",
+  "pi05_droid: droid_speed",
+  "pi05_droid: droid_episodes"
+ ],
+ "effects_computed": false,
+ "forward_passes_run": {
+  "pi05_robocasa": 720,
+  "pi05_libero": 720,
+  "pi05_droid": 0
+ }
+}
