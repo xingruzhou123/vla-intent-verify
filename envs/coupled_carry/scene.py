@@ -22,13 +22,15 @@ def _overlap(c1, h1, c2, h2, margin):
     return all(abs(c1[i] - c2[i]) < h1[i] + h2[i] + margin for i in (0, 1))
 
 
-def generate(n, seed, ranges=None, test_fraction=0.3):
+def generate(n, seed, ranges=None, test_fraction=0.3, skip=0):
+    """n scenes after the first `skip` scenes of the stream (owner 2026-11-13: the full run skips the 6 pilot scenes;
+    scene ids keep their stream index; the train/test split is drawn over the returned scenes only)."""
     R = ranges or C.SCENE_RANGES
     rng = np.random.default_rng(seed)
     cells = list(itertools.product(families.FAMILIES, C.BANDS["mass"], C.BANDS["friction"], C.BANDS["com"]))   # 72
     order = rng.permutation(len(cells))
     scenes = []
-    for i in range(n):
+    for i in range(skip + n):
         fam, mb, fb, cb = cells[order[i % len(cells)]]
         scale = _u(rng, R["scale"])
         geom = families.build(fam, scale)
@@ -71,6 +73,7 @@ def generate(n, seed, ranges=None, test_fraction=0.3):
         scenes.append({"scene_id": f"s{i:03d}", "object_id": f"{fam}_{mb}_{fb}_{cb}_{i:03d}", "family": fam, "scale": round(scale, 4),
                        "bins": {"mass": mb, "friction": fb, "com": cb}, "hidden": hidden,
                        "f_frag": dict(C.F_FRAG[fam]), "pick_xy": pick, "goal_xy": goal, "obstacles": obstacles})
+    scenes = scenes[skip:]
     # split by object instance (= by scene here), stratified by family
     for fam in families.FAMILIES:
         idx = [i for i, s in enumerate(scenes) if s["family"] == fam]
@@ -85,6 +88,7 @@ def main(argv=None):
     ap.add_argument("--n", type=int, required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--seed", type=int, default=None)
+    ap.add_argument("--skip", type=int, default=0, help="skip the first scenes of the stream (6 = the pilot scenes)")
     ap.add_argument("--dev", action="store_true", help="development scenes: any seed except the frozen generator seed")
     a = ap.parse_args(argv)
     if a.dev:
@@ -93,9 +97,9 @@ def main(argv=None):
         assert C.FROZEN, "config.py is not frozen: only --dev scenes may be generated"
         assert a.seed in (None, C.GENERATOR_SEED), "pilot / full-run scenes use the frozen generator seed"
     seed = C.GENERATOR_SEED if a.seed is None else a.seed
-    scenes = generate(a.n, seed)
+    scenes = generate(a.n, seed, skip=a.skip)
     out = pathlib.Path(a.out); out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps({"config_version": C.CONFIG_VERSION, "frozen": C.FROZEN, "seed": seed, "dev": a.dev,
+    out.write_text(json.dumps({"config_version": C.CONFIG_VERSION, "frozen": C.FROZEN, "seed": seed, "skip": a.skip, "dev": a.dev,
                                "ranges": C.SCENE_RANGES, "bands": C.BANDS, "scenes": scenes}, indent=1))
     print(f"wrote {len(scenes)} scenes to {out} (seed {seed}, {'dev' if a.dev else 'frozen'})")
 

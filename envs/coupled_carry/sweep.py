@@ -13,6 +13,7 @@ from multiprocessing import Pool
 import numpy as np
 from . import config as C
 from . import labels as LA
+from . import diag as DG
 
 PERT = {"pose_sd": 0.002, "yaw_sd": float(np.deg2rad(2.0)), "mu_sd": 0.03}     # repeat perturbations, as Phase 1
 
@@ -29,6 +30,11 @@ def run_scene(job):
     from .env import CoupledCarry                       # import here: one MuJoCo context per worker
     scene, out_root, repeat, save_rec, grid = job
     from . import labels_b as LB
+    from .calibrate import load_profiles
+    from .realized import scene_motion
+    profiles = load_profiles()
+    goal_delta = np.array(scene["goal_xy"]) - np.array(scene["pick_xy"])
+    scaled = {f: DG.scaled_thresholds(f) for f in (0.8, 1.2)}
     out = pathlib.Path(out_root) / scene["scene_id"] / f"r{repeat}"
     (out / "rec").mkdir(parents=True, exist_ok=True)
     env = CoupledCarry(scene)
@@ -61,10 +67,16 @@ def run_scene(job):
             b = LB.label(arr, app, cols, g_local, env.goal_pos(), f_frag, C.LABELS, C.D_TOL)
             if save_rec:
                 np.savez_compressed(out / "rec" / f"k{k}_w{ti}_F{fi}_t{tj}_s{si}.npz", rec=arr.astype(np.float32))
+            sc = {}
+            for f, (Lf, df) in scaled.items():
+                x = LA.label(arr, app, cols, g_local, env.goal_pos(), f_frag, Lf, df)
+                sc[f"x{f:g}"] = {"outcome": x["outcome"], "flags": x["flags"]}
+            dg = {"scaled": sc, "frag_split": DG.frag_split(arr, cols, f_frag), "contact": DG.contact_stats(arr, cols),
+                  "deviation": DG.path_deviation(arr, cols, scene_motion(profiles[f"t{tj}_s{si}_w{ti}"], goal_delta))}
             rows.append({"scene_id": scene["scene_id"], "repeat": repeat, "k": k, "tilt_idx": ti, "tilt_deg": tilt, "F_idx": fi, "F": F,
                          "traj_idx": tj, "traj": traj, "s_idx": si, "s": s, "wall_s": wall, "wall_approach_s": wall_app,
                          "sim_s": float(arr[-1, 0] - arr[0, 0]), "ss_f_left": gs["ss_f_left"], "ss_f_right": gs["ss_f_right"],
-                         "T_carry": env.T_carry_nominal(traj) * s, "A": a, "B": b})
+                         "T_carry": env.T_carry_nominal(traj) * s, "A": a, "B": b, "diag": dg})
     meta = {"scene": scene, "repeat": repeat, "perturbation": pert, "grid": grid, "config_version": C.CONFIG_VERSION, "frozen": C.FROZEN,
             "labels": C.LABELS, "d_tol": C.D_TOL, "zones": env.zones, "config": env.config_dict(), "sample_cols": cols,
             "geom": env.geom, "inertial": {"mass": env._inertial[0], "com": env._inertial[1].tolist(), "payload_pos": env._inertial[3].tolist()},

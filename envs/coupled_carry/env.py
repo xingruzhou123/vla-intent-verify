@@ -28,7 +28,11 @@ from . import config as C
 from . import families
 
 EXTRA_COLS = ["f_frag0", "f_frag1", "f_obj_obs", "f_obj_table", "f_arm_obs", "f_arm_table",
-              "obj_vx", "obj_vy", "obj_vz", "obj_wx", "obj_wy", "obj_wz"]
+              "obj_vx", "obj_vy", "obj_vz", "obj_wx", "obj_wy", "obj_wz",
+              # diagnostics added 2026-11-13 (owner requirement 6); no label reads them:
+              "f_fragpad0", "f_fragpad1",      # zone load from the finger geom that loads it most (pinch)
+              "f_fragoth0", "f_fragoth1",      # zone load from the non-finger geom that loads it most (impact)
+              "pen_obj_pad", "pen_obj_env", "pen_arm_env"]   # largest penetration depth [m]: object–finger, object–obstacle/table, robot–obstacle/table
 
 
 def rot_y(a):
@@ -178,6 +182,7 @@ class CoupledCarry(FeasibilityCarry):
         d, m = self.sim.data._data, self.sim.model._model
         frag = [{}, {}]
         f_oo = f_ot = f_ao = f_at = 0.0
+        pen = [0.0, 0.0, 0.0]
         f6 = self._f6
         for i in range(d.ncon):
             c = d.contact[i]
@@ -186,6 +191,10 @@ class CoupledCarry(FeasibilityCarry):
             r1, r2 = g1 in self._robot_set, g2 in self._robot_set
             if not (o1 or o2 or r1 or r2):
                 continue
+            env_other = (g1 in self._obs_set or g2 in self._obs_set or g1 == self.table_gid or g2 == self.table_gid)
+            j = (0 if (r1 or r2) else 1 if env_other else None) if (o1 or o2) else (2 if env_other else None)
+            if j is not None:
+                pen[j] = max(pen[j], -float(c.dist))
             mujoco.mj_contactForce(m, d, i, f6)
             fn = abs(float(f6[0]))
             if o1 or o2:
@@ -205,7 +214,10 @@ class CoupledCarry(FeasibilityCarry):
                     f_at += fn
         mujoco.mj_objectVelocity(m, d, mujoco.mjtObj.mjOBJ_BODY, self.obj_bid, self._v6b, 0)
         zl = [max(f.values()) if f else 0.0 for f in frag]
-        return [zl[0], zl[1], f_oo, f_ot, f_ao, f_at, *self._v6b[3:], *self._v6b[:3]]
+        fing = self._left_set | self._right_set
+        zp = [max([v for g, v in f.items() if g in fing], default=0.0) for f in frag]
+        zo = [max([v for g, v in f.items() if g not in fing], default=0.0) for f in frag]
+        return [zl[0], zl[1], f_oo, f_ot, f_ao, f_at, *self._v6b[3:], *self._v6b[:3], *zp, *zo, *pen]
 
     def sample(self):
         return np.concatenate([super().sample(), self.contact_extras()])
