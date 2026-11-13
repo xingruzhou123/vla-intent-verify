@@ -58,6 +58,8 @@ from `lerobot/envs/robocasa.py` in the pinned LeRobot.
   (correlations ≥ 0.99), but are not identical to it; the π0.5 run's actual training set is unidentified
   (`notes/robocasa_layout_recovery.md`).
 - Known property: 28 % of state tokens are at an end bin (mean/std normalisation, then binning on [−1, 1]).
+- Accepted for the exploratory pilot only (owner, 2026-11-13); language control recorded as **undetermined** —
+  a scene-matched goal check is required before S0b is frozen.
 - Language control (360 passes, 3 alternate instructions): the chunk changes 4–5 × the wording floor in 10 of 10
   units; under a navigation instruction base motion rises in 10 of 10 units but the control-mode output in only 5
   (`results/phase1/s0a/report.md`).

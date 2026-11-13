@@ -469,13 +469,24 @@ def main():
     json.dump({"all_pass": S["all_pass"], "failed": S["failed_checks"]}, open(RUNS / "checks_passed.json", "w"))
     if (RUNS / "pi05_robocasa_adapted_langcheck.json").exists() and S["all_pass"]:
         R["language_control"] = langcheck(R)
+        R["language_control"]["pass_as_preset"] = R["language_control"].pop("pass")
+        R["language_control"]["status"] = ("undetermined (owner decision 2026-11-13): instructions clearly change the predicted chunk; "
+                                           "the navigation instruction increased the base-motion output; correctness of direction is not "
+                                           "established (sink position, motion frame and target direction not verified). A scene-matched "
+                                           "goal check is required before S0b is frozen; it does not block the exploratory pilot")
+    if (RUNS / "pi05_libero_effects.json").exists() and (RUNS / "pi05_robocasa_adapted_effects.json").exists():
+        import effects_s0a
+        S["pilot"] = effects_s0a.run()
     S["disk"]["free_gb_before_deleting_pi05_droid"] = 42.87
     S["disk"]["free_gb_after_deleting_pi05_droid"] = 59.51
-    S["effects_computed"] = False
+    S["effects_computed"] = "pilot" in S
+    S["decision_rule_applied"] = False
     S["forward_passes_run"] = {n: r.get("n_passes", 0) for n, r in S["checkpoints"].items()}
     S["forward_passes_run"]["pi05_robocasa_permutation_test"] = pt["n_passes"]
     S["forward_passes_run"]["pi05_robocasa_first_run_without_adapter"] = first["n_passes"]
     S["forward_passes_run"]["pi05_robocasa_language_control"] = R.get("language_control", {}).get("n_passes", 0)
+    if "pilot" in S:
+        S["forward_passes_run"]["pilot_effect_cells"] = {k: v["n_effect_passes"] for k, v in S["pilot"]["checkpoints"].items()}
     json.dump(S, open(OUT / "summary.json", "w"), indent=1, default=str)
     from report_s0a import write_report
     write_report(S, OUT / "report.md")

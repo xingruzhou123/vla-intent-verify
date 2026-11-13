@@ -17,6 +17,11 @@ decision rule is revised (§10.4 replaces the stop conditions of §4.1); novelty
 `pi05_robocasa`; `pi05_droid` removed from S0a; one S0a pass criterion amended after seeing data (§10.7). S0a status
 and numbers: `results/phase1/s0a/report.md`.
 
+**Revision 4 (owner decisions, 2026-11-13, later).** Recorded in §11, which overrides §10.1 where they differ:
+`pi05_robocasa` is accepted for the **exploratory pilot only**; the language-control pre-check is "undetermined"; the
+primary contrast is a risk-description contrast in natural sentences; the pilot's interpretation rules; what is
+required before S0b. Pilot numbers: `results/phase1/s0a/report.md`.
+
 **What is frozen.** The decision rule of §4.1 and the checkpoint roles of §4.3 are the owner's text. Metric
 *definitions* (§2.1, §2.2) and cells (§1) are my proposal and stand unless the owner changes them. Numeric thresholds,
 sample sizes and splits for the confirmatory run (**S0b** and later) are **not frozen yet**: they are set after S0a
@@ -552,3 +557,52 @@ checkpoint's actual training set is not identified (`notes/robocasa_layout_recov
   wording floor. Result and criteria: `results/phase1/s0a/report.md`.
 - `pi05_droid` is out of S0a; S0a has at most one non-LIBERO checkpoint, and the second-checkpoint requirement of
   §4.3 for any green light remains open.
+
+
+---
+
+## 11. Revision 4 — owner decisions of 2026-11-13 (exploratory pilot)
+
+### 11.1 Status of `pi05_robocasa` and of the language-control pre-check
+
+- `pi05_robocasa` (with its adapter) is accepted **for the exploratory pilot only**.
+- The language-control pre-check is recorded as **undetermined**: instructions clearly change the predicted chunk
+  (4–5 × the wording floor in all 10 units), and the navigation instruction increased the base-motion output. This is
+  not described as the correct direction: the sink position, the motion frame and the target direction were not
+  verified.
+
+### 11.2 Primary contrast (replaces the wording of §10.1)
+
+- The primary contrast is a **risk-description contrast in natural sentences with all other information matched**.
+  Equal token counts and a difference of exactly one word are not required.
+- Hot / full: "The mug is full of room-temperature water." vs "The mug is full of hot water." Fragile: "The cup is
+  made of plastic." vs "The cup is made of glass."
+- A pair that changes more than one property (for example plastic vs *thin* glass) is labelled a risk-description
+  contrast, not a single-attribute contrast. Both pairs used in the pilot are single-attribute.
+- Three paraphrases per text; explicit-manner instructions ("Move it slowly and keep it upright.") with paraphrases.
+- The empty / neutral sentence stays as a secondary control. The earlier "empty and dry inside" contrast is removed
+  from the primary cells. Texts: `configs/s0a.yaml` (committed before the pilot ran).
+
+### 11.3 Interpretation rules for the pilot
+
+- The decision rule is **not applied** to the pilot.
+- A stable expected effect of explicit-manner instructions would support the **premise** of Green A.
+- No visible effect in this small sample is **undetermined**, not evidence for Green B. Green B would additionally
+  require showing that a controllable internal manner direction exists (S1).
+- Manner quantities that cannot be mapped to physical motion are labelled action-space proxies. Uprightness is
+  evaluated only where object orientation can be recovered; a lower rotation command alone does not establish it.
+
+### 11.4 Required before S0b is frozen (not done)
+
+1. **Scene-matched goal check** on the primary checkpoint: two targets present at known positions in the same scene,
+   a pre-registered expected direction of the action change, paired seeds. Needs simulator state or inspected frames.
+2. **Frozen primary metric**, with its action representation, units and timestep verified.
+3. **Frozen practical effect threshold**, argued on practical grounds and not derived from an observed pilot effect.
+4. **Frozen analysis method**: independent unit, handling of seeds, frames and paraphrases, interval method,
+   equivalence margin for any "ineffective" statement (§10.4).
+5. From the pilot (my addition, for the owner to accept or drop): **several matched neutral sentences** per unit
+   rather than one, because on `pi05_robocasa` swapping one neutral sentence for another shifted the mean positional
+   command by +14.1 % for one of the two sentence pairs, more than any risk or manner change in that proxy; and paraphrases actually run, so that paraphrase
+   variance enters the unit-level SD.
+
+Spill and impact proxy thresholds (§10.2) stay open until S2. The second non-LIBERO checkpoint stays open.
