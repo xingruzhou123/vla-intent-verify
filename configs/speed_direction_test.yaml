@@ -1,0 +1,71 @@
+# Internal speed-controllability test on pi05_robocasa (owner-approved 2026-11-13; "option 1", small, no downloads).
+# A preparatory test for the risk-semantic transfer branch. It is NOT a Green-B claim ("prompting weaker than
+# steering" is already reported by Haon et al., arXiv 2509.00328). The Phase-1 decision rule is not applied.
+# Everything here is committed before the first forward pass of this test.
+checkpoint: pi05_robocasa                      # with its input/output adapter (configs/s0a.yaml), bf16, not compiled
+datasets: [pepijn223/robocasa_CoffeeSetupMug, pepijn223/robocasa_PickPlaceCounterToCabinet]   # already on disk
+text: "the dataset's own task instruction, unchanged (no appended sentence)"
+noise_seed: 1000                               # one seed; every condition of a frame shares it (paired)
+
+# ---- interventions ------------------------------------------------------------------------------------------------
+intervention: >
+  Direct activation intervention only (no attribution patching: arXiv 2610.10178 found it unreliable for pi0.5).
+  A forward hook on the output of action-expert layer L (gemma_expert.model.layers[L], residual stream of the 50
+  action tokens) adds alpha * sigma_L * d_hat[L, s] to every action token at each flow step s in the chosen step set.
+
+# ---- splits: by complete episode, never by frame ------------------------------------------------------------------
+splits:
+  selection: "numpy default_rng(2026); per dataset a random permutation of the episodes in which a grasp and a release are found"
+  train:      {episodes_per_dataset: 40, carry_fractions: [0.3, 0.5, 0.7]}   # 80 episodes, 240 frames: direction extraction
+  validation: {episodes_per_dataset: 10, carry_fractions: [0.5]}             # 20 episodes, 20 frames: site and scale selection
+  test:       {episodes_per_dataset: 15, carry_fractions: [0.4, 0.6]}        # 30 episodes, 60 frames: evaluated once
+  frame_rule: "frame = t_grasp + fraction * (t_release - t_grasp), with t_grasp / t_release from the recorded gripper command as in configs/s0a.yaml (carry phase only)"
+  note: "the 10 pilot units are not treated specially; splits are disjoint by episode"
+
+# ---- direction extraction, confounds controlled ---------------------------------------------------------------------
+direction:
+  label: "subsequent recorded end-effector speed = mean over the next 10 steps of the norm of the change of the end-effector position (state dims 7:10, metres per step)"
+  activations: "one forward pass per training frame; at every action-expert layer (18) and flow step (10), the layer output averaged over the 50 action tokens (1024 values)"
+  groups: "within each dataset, FAST = top 40 % of training frames by the label, SLOW = bottom 40 %"
+  matching: >
+    Each FAST frame is paired 1:1 without replacement with a SLOW frame of the same dataset and a different episode,
+    by greedy nearest neighbour (closest pairs first) in the z-scored covariates [carry fraction, distance from the
+    end-effector to that episode's release position, end-effector x, y, z]; pairs farther apart than 1.5 (Euclidean,
+    z units) are discarded. Reported: number of pairs, and the standardised mean difference of every covariate
+    before and after matching (residual imbalance).
+  direction: "d[L, s] = mean over matched pairs of (activation FAST - activation SLOW); d_hat = d / |d|. Positive alpha is the FAST direction."
+  scale_unit: "sigma_L = SD over the training frames of the projection of the activation on d_hat[L, s], averaged over the flow steps"
+  limitation: >
+    The label is the speed of the recorded human demonstration after the frame, not the model's own output; the
+    direction separates states that precede fast and slow motion and may carry scene information that matching on
+    five covariates does not remove.
+
+# ---- selection on the validation split ------------------------------------------------------------------------------
+selection:
+  sites: "layers 0-17 x step sets {all 10 flow steps, steps 0-4, steps 5-9} = 54 sites, each at alpha = +4 and -4"
+  site_score: "mean over validation frames of (proxy(+4) - proxy(-4)) / proxy(0)"
+  sanity: &sanity
+    displacement_direction: "median over frames of the cosine between the summed positional command of the first 10 steps with and without the intervention >= 0.8"
+    gripper: "share of the first 10 steps whose gripper-command sign equals the unsteered one >= 0.95"
+    control_mode: "share of the first 10 steps whose control-mode sign equals the unsteered one >= 0.95"
+  site_rule: "the site with the largest positive site_score among those that meet all sanity conditions at both +4 and -4"
+  scale_sweep: "at the chosen site, alpha in {+-1, +-2, +-4, +-8, +-16}"
+  scale_rule: "alpha* = the largest of these magnitudes at which all sanity conditions hold at both signs on the validation split"
+  if_no_site_or_scale_qualifies: "stop; report that no admissible configuration was found; the test split is not touched"
+  descriptive: "per-layer validation scores are reported descriptively; the chosen site is not re-evaluated as independent evidence on the validation split"
+
+# ---- test (frozen configuration, evaluated once) --------------------------------------------------------------------
+test:
+  primary_proxy: "mean positional-command magnitude over the first 10 steps of the predicted chunk (action units per step); not executed robot speed"
+  scales: "alpha in alpha* x {-1, -2/3, -1/3, 0, +1/3, +2/3, +1}"
+  random_directions: "40 random unit directions per (layer, step) drawn once (rng 7), same layer, step set and norm alpha* x sigma_L, at +alpha* and -alpha*"
+  unit: "one test episode (mean over its 2 frames)"
+  passes: "60 frames x (7 + 80) = 5,220"
+  pass_criterion:                                # assistant's proposal within the owner's outline, fixed before the run
+    a_monotonic: "Spearman correlation between alpha and the proxy over the 7 scales >= 0.9 in at least 80 % of the test units (24 of 30)"
+    b_beyond_random: "S = mean over test units of (proxy(+alpha*) - proxy(-alpha*)) is positive and exceeds the 95th percentile of |S_r| over the 40 random directions"
+    c_sanity: *sanity                            # evaluated at +alpha* and -alpha* on the test split
+    pass_iff: "a and b and c"
+  wording_if_pass: "an internal direction was found that changes the translational action proxy without visibly breaking task-relevant outputs"
+  not_established_by_a_pass: ["controllable executed speed", "that fine-tuning will be easy", "any Green-B claim"]
+  also_reported: ["proxy at each scale with bootstrap intervals over units", "full-chunk proxy", "rotation-command magnitude", "share of values in the dataset range", "per-dataset results"]
