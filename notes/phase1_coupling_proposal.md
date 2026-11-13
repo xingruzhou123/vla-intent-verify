@@ -531,6 +531,12 @@ in `notes/phase0_vla_native.md` §8); **novelty is to be established by causal e
 Phase-0 reading shows only that none of those four papers tests whether a safety semantic causally triggers a manner
 change; it does not show that no other work does.
 
+**Update 2026-11-13 (reading in `notes/phase0_vla_native.md` §10).** Explicit How-level / manner instruction
+following is already studied (arXiv 2610.21251, ExecVLA 2603.17524; steering in 2509.00328 and 2606.00269) and is not
+part of the claimed gap. The remaining gap is whether an **implicit risk description** triggers an appropriate manner
+without the manner being stated, and the causal mechanism of that link. None of the papers read tests it; for one
+(driving VLAs, NeurIPS 2026) only the abstract was available. The closest works are now nine, not four.
+
 ### 10.6 Closed loop with `pi05_robocasa` (decision 12; for S2, nothing run)
 
 The checkpoint's state and action dimension order differs from the `pepijn223/robocasa_*` datasets and from the

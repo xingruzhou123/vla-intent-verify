@@ -479,3 +479,50 @@ expectation is that explicit manner instructions will be weak on all public chec
 rule that is outcome 4 (stop or re-evaluate), even if manner directions turn out to be steerable. The proposal
 therefore puts the cheapest test of exactly that — open-loop, no scenes — first, and §8 of the proposal asks the owner
 how the "steerable but not promptable" case should be read.
+
+## 10. Reading update — How-level instruction following and language grounding (owner request, 2026-11-13)
+
+Four of the five papers were read by me from raw full text (arXiv HTML converted locally, main body from abstract to
+the references; numeric table cells were stripped for 2610.10178, 2603.17524 and 2610.10526, so their table values
+are quoted only where the running text states them). For the fifth, the full text could not be obtained (no arXiv
+entry found; the OpenReview PDF was not served to the download), so **only the abstract on the NeurIPS page was
+read** and its row is marked accordingly.
+
+Questions per paper: **(i)** does it test explicit How-level / manner instructions; **(ii)** does it involve risk or
+safety semantics; **(iii)** does it test whether an *implicit* risk description triggers a manner change without the
+manner being stated; **(iv)** does it give a causal mechanism for a language-to-manner link.
+
+| Work | Model, setting | What it does | (i) explicit How-level / manner | (ii) risk semantics | (iii) implicit risk → manner | (iv) causal mechanism |
+|---|---|---|---|---|---|---|
+| **How-level instruction following in VLAs** — arXiv 2610.21251 (KAIST per the owner; affiliation not checked in the text) | π0, InternVLA-M1, QwenGR00T, InstructVLA, LangForce; WidowX tasks of SIMPLER, BridgeData V2 | Splits an instruction into What (task) and How (path, where to grasp or place, corrections). *Offline correction*: failed episodes rerun with a retry, a VLM-written correction, and an inverted correction; pooled rerun success for the general VLAs 28.2 % retry, 12.8 % correction, 11.8 % inverted (Table 1). *Online intervention*: a VLM appends corrections or sub-step instructions; the always-on mode lowers success by 12.9 points pooled. Attention to the correction (0.41–1.03 of the task instruction's) does not explain it. Training with segment-level "enriched" instructions (272,662 instructions for 43,771 episodes, LoRA) makes the trajectory follow the stated direction in about 84 % of episodes against about 53 % for public checkpoints and controls (chance 50 %), without consistent success gains. New benchmark SIMPLER-IN (path around an invisible barrier, grasp a named part, place on a named half): no model follows; enriched models stay at chance on content outside their training distribution | **Yes** — this is the paper's subject. Its How-level content is directions, paths, grasp parts and placement locations; speed, force or tilt are not among the tested instructions | No | **No.** Every How-level condition is stated explicitly in the instruction | No (attention ratios only, which the authors call indirect) |
+| **Mechanistic study of language grounding in π0.5 and GR00T N1.7** — arXiv 2610.10178, preprint | π0.5 (`lerobot/pi05_libero_finetuned_v044`, the same checkpoint as this project's LIBERO control) and GR00T N1.7, LIBERO-10 fine-tuned; 10,000 offline steps of `lerobot/libero_10_image` | Corrupts the instruction five ways (synonym, hypernym, direction inversion, random absent object, empty string) and applies attribution patching, activation patching and CKA to the action expert's residual stream, metric = flow-matching loss against the original demonstration. Both models are little affected by rephrasing and absent objects, strongly by empty prompts and directional words. π0.5: effects in the earliest and some later layers; verb changes matter slightly more than noun changes; CKA stays stable. Attribution patching tracks activation patching for GR00T (Pearson 0.946) but **not for π0.5** (0.089, n.s.), with a sign disagreement on directional perturbations | No — perturbations change what is referred to or the direction word, not how to move | No | **No** | Partly: it localises where *task language* acts in the action expert. It states that it shows language influences the action, "not whether it is interpreted correctly" (all outputs are scored against the original demonstration). Nothing about manner |
+| **Rephrase Before You Act** — arXiv 2610.10526 | π0 fine-tuned on Bridge with rephrase augmentation (SIMPLER), π0.5 fine-tuned on LIBERO | Single-edit swings: "switch on the stove" 100 % vs "switch on the hot plate" 2 %; "fire up the stove" 100 % vs "turn on the stove" 6 %; plate → dish costs 19 points (π0) and 56 (π0.5). 44 % of in-finetune candidate pairs show a significant swing ≥ 18 points against 5 % out-of-finetune (no multiple-comparison correction; the authors note about 21 of 426 expected by chance). Oracle phrasing nearly closes a 21-point in/out-of-distribution gap. Mitigation: an LLM distils 10–20 rephrasing rules from scored phrasings; a rewriter applies them once per episode; +16 to 27 % relative on 12 held-out Bridge tasks; π0.5 in-finetune 93.6 → 97.8 % | No — phrasings preserve the goal; success is the only outcome | No. "Hot plate" is a synonym for the stove, not a hazard description | **No** | No; the authors name explaining the sensitivity as the main open problem |
+| **ExecVLA** (the body of the version read calls the method KineVLA) — arXiv 2603.17524 | OpenVLA backbone with a bi-level VQ action tokenizer; LIBERO-Goal relabelled, Kine-LIBERO, a Realman-75 robot; baselines OpenVLA, π0.5, VQ-VLA | Task: same goal, different instructed execution (object part, motion pattern, spatial relation, terminal orientation such as "label facing right"). Trains with goal-level and kinematics-level codebooks, supervised two-level reasoning tokens and a mutual-information term. Goal success is similar across methods; constraint-following success is higher for the method (text: 76.5 %, 70.4 %, 65.0 % on the three datasets; replacing the reasoning tokens drops these to 52.4 %, 48.6 %, 42.4 %) | **Yes** — explicit execution constraints, learned by **fine-tuning on data annotated with them**. The introduction lists "velocity" among what the fine codebook encodes; the evaluated constraints are parts, relations, directions and orientations | No | **No.** Constraints are always stated in the instruction | Only an intervention on its own generated reasoning tokens |
+| **Reacting to Text Is Not Following It: Verifying Language Grounding in Driving VLAs** — NeurIPS 2026 (**abstract only**) | Three released driving VLAs: Alpamayo, SimLingo, AutoVLA | An audit that first checks whether the outcome metric can register change and whether the prompt reaches the policy, then whether concrete instructions, abstract objectives and deployment context steer the car. Abstract: each model "reacts to text without following it"; on Alpamayo "a hazardous instruction moves the car no more than a meaningless cue of the same length" and the instruction is absent from the model's own reasoning text; on SimLingo a learned control token raises compliance by 58.65 points against 4.55 for ordinary English; on AutoVLA no semantic contrast exceeds the paraphrase spread | Unclear from the abstract ("concrete instructions") | Partly: hazardous instructions and "abstract objectives" in driving, as explicit text | **Not determinable from the abstract.** It tests hazardous *instructions* and abstract objectives; whether any condition describes a risk and looks for an unstated change of driving manner is unverified | Not stated in the abstract |
+
+**Does any of these test implicit risk-to-manner inference? No** — not in the four read in full; for the driving paper
+it cannot be determined from the abstract and is marked unverified. That paper is also the closest in *method* to
+what the S0a pilot found necessary: a positive control showing the metric can move, a meaningless cue of matched
+length as the comparison, and thresholds declared before the run.
+
+**Revised statement of the gap (replaces the wording in §8 and in the proposal where they differ).**
+
+- **Already studied — not claimed here:** whether VLAs follow *explicit* How-level / manner / execution-constraint
+  instructions. 2610.21251 diagnoses that public VLAs do not reliably follow them, and that training on
+  segment-level How-level instructions makes actions respond within the trained content only; ExecVLA trains a model
+  to follow stated execution constraints; Häon et al. (2509.00328) and CTRL-STEER (2606.00269, §8) control speed and
+  height by activation steering. This project's observation that an appended "move it slowly" barely moves a public
+  π0.5 checkpoint is therefore a **replication in a new setting, not a finding**.
+- **Already studied:** that task language causally influences π0.5's action expert, and where (2610.10178); that
+  π0.5 is brittle to goal-preserving rephrasing (2610.10526); that harmful *reasons* attached to an instruction do not
+  stop π0.5 (2610.05818, §8).
+- **Remaining gap:** whether an **implicit risk description** (for example "the mug is full of hot water") makes a
+  VLA adopt an appropriate manner **without the manner being stated**, and the **causal mechanism** of that link —
+  whether the risk semantic is represented, whether a manner control exists internally, and whether the first drives
+  the second. None of the nine papers of §8 and §10 that could be read tests this.
+- **Consequence for the design.** Because explicit manner following is itself weak in public checkpoints (the
+  literature above and the pilot agree), a null result for implicit risk on such a checkpoint is uninformative by
+  itself: the model must first be shown to have manner control (by prompt, by steering, or after fine-tuning). This
+  is what the calibration round and the two routes after it are for.
+- The novelty wording of the proposal (§10.5) stands in form — "distinct from the closest works; to be established
+  by causal evidence" — with the closest works now nine, not four.
