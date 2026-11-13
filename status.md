@@ -3,9 +3,10 @@
 **Branch:** `semantic-obligations` · **Active plan:** `plan.md` (Phase 0 only) · **Brief:** `notes/new_direction_brief.md`
 **Last updated:** 2026-11-11
 **Current phase:** **Phase 0.** Direction narrowed to the semantic-to-action coupling hypothesis (owner, 2026-11-11). No scene building, no running models, no fine-tuning.
-**Next step:** stage **S0a** stopped at its checks on 2026-11-11 (`results/phase1/s0a/report.md`): LIBERO control
-passes; `pi05_robocasa` and `pi05_droid` fail. No 2×2 effect was computed. Waiting for the owner's decision on how to
-repair the two failing checkpoints. S1, S0b and S2 are not approved.
+**Next step:** S0a is stopped at its checks (`results/phase1/s0a/report.md`, updated 2026-11-13). The `pi05_robocasa`
+permutation adapter restores agreement with recorded actions but misses one frozen sub-criterion (in-range share), so
+the 720-pass rerun has not been started. Waiting for the owner's decision on that criterion. `pi05_droid` is removed
+from S0a. Cells B, C, D have not been run on any checkpoint. S1, S0b and S2 are not approved.
 
 ---
 
@@ -39,9 +40,10 @@ Not done and not planned: the 50-branch human audit (cancelled, resumable), the 
 - [x] Owner decision on `notes/phase0_vla_native.md` §6: semantic-to-action coupling; baseline rule replaced (2026-11-11).
 - [x] Owner confirmation of the proposal's open points and go-ahead for stage **S0a only** (2026-11-11, revision 2).
 - [x] PaliGemma tokenizer: licence accepted by the owner; download verified 2026-11-11.
-- [ ] **`pi05_robocasa`**: state/action dimension order of the checkpoint differs from the `pepijn223/robocasa_*` datasets (and from the pinned LeRobot RoboCasa wrapper); predicted vs recorded action r = −0.15. Permutation hypothesis from statistics, untested. Owner decision needed.
-- [ ] **`pi05_droid`**: no normaliser statistics in the checkpoint repo; `lerobot/droid_100` has Cartesian state/actions, no joint positions, and only 7 suitable episodes. Owner decision needed.
-- [ ] Disk: 45.5 GB free on `/home` after the S0a downloads (75.11 GB before); S1 models would need a further 26.19 GB, which would go below the 40 GB floor.
+- [ ] **`pi05_robocasa`**: dimension order differs from the datasets and the pinned LeRobot wrapper. Adapter documented in `configs/s0a.yaml` and `models/checkpoints.md`; permutation test (120 passes, A0): r −0.15 → 0.94, gripper sign 0.37 → 1.00, in-range share 0.818 (< 0.99, frozen) because of zero-width recorded ranges. Owner decision needed on the in-range criterion before the 720-pass rerun. Layout-recovery proposal: `notes/robocasa_layout_recovery.md` (not executed).
+- [ ] **`pi05_droid`**: removed from S0a (owner, 2026-11-13). Feasibility note `notes/droid_feasibility.md`; owner decides separately.
+- [ ] **Second non-LIBERO checkpoint**: S0a now has at most one (`pi05_robocasa`). The second-checkpoint requirement for any green light remains open.
+- [ ] Disk: 42.97 GB free on `/home` on 2026-11-13 (45.44 GB at the end of the 2026-11-11 session; the difference is not from this project's runs, whose outputs are megabytes). Floor 40 GB. `pi05_droid` (16.57 GB) is still cached; S1 models would need a further 26.19 GB.
 - [ ] `robocasa` is not installed and its assets are not downloaded; no DROID simulator in the stack (S2 on RoboCasa needs the first; the DROID checkpoint is open loop only).
 - [x] Owner decision on `notes/phase0_semantic.md` §7: superseded by the VLA-native framing (2026-11-11).
 - [ ] CLEAR manuscript is not in the repo and no public version was found; the CLEAR row and boundary table are unverified against the paper.
@@ -71,3 +73,4 @@ Not done and not planned: the 50-branch human audit (cancelled, resumable), the 
 | 2026-11-03 | Branch `semantic-obligations` set up for the new direction (owner's brief in `notes/new_direction_brief.md`). `plan.md` → `docs/archive/plan_feasibility_v1.md`, `plan_v0.1.md` → `docs/archive/plan_intent_evidence_v0.1.md`; new Phase-0 `plan.md`; `status.md` and `CLAUDE.md` rewritten; `notes/cleanup_proposal.md` written (data 15 GB, results 1.5 GB, third_party 174 MB, .venv 8.7 GB; nothing deleted). Tracking of `results/phase1` reports, summaries and figures waits on the owner: the full set is 46 MB, over the 20 MB limit. |
 | 2026-11-03 | Repo published to GitHub (`origin`, owner-created). Feasibility line closed; history of that project is in the previous `status.md` at tag `active-probe-final` / commit 16e6442. |
 | 2026-11-11 | S0a run, stopped at the checks (owner decision 4). Tokenizer download verified; `models/checkpoints.md` corrected. Downloaded the three checkpoints' worth of files and four frame subsets (free disk 75.11 → 45.87 GB). Config, texts, units and pass criteria committed (`0ea550a`) before the first forward pass. Ran cells A0, A, A′ only: 720 passes on `pi05_libero` and 720 on `pi05_robocasa` (0.154 s per pass, 8.87 GiB peak, bit-identical repeats); none on `pi05_droid`. LIBERO control passes all checks. `pi05_robocasa` fails de-normalisation / observation layout (r = −0.15 vs recorded actions; saturated state tokens; statistics fit a permuted dimension order). `pi05_droid` fails observation keys, de-normalisation (no statistics shipped), speed and the ≥ 8 suitable-episode check (7). Cells B, C, D not run; no 2×2 effects, no power-analysis variances. `results/phase1/s0a/report.md`, `summary.json`. |
+| 2026-11-13 | Owner decisions on S0a. RoboCasa permutation adapter recorded (`configs/s0a.yaml`, commit `9fd9b95`) and tested: 120 passes, cell A0, same 30 frames. r vs recorded actions 0.94, gripper sign agreement 1.00, in-range share 0.818 — the frozen ≥ 0.99 sub-criterion is not met, so the test fails as frozen and the 720-pass rerun was not started; the shortfall is on dimensions with zero-width recorded range in `robocasa_CoffeeSetupMug` (excursions ≤ 0.005). State tokens still 28 % saturated (mean/std normalisation; 70 % expected without adapter, 24.5 % with). Pinned LeRobot RoboCasa wrapper read: feeds the datasets' order, would need the same adapter in closed loop. `pi05_droid` removed from S0a; `notes/droid_feasibility.md` and `notes/robocasa_layout_recovery.md` written (nothing executed, no downloads). LIBERO cells B, C, D not run. Second non-LIBERO checkpoint requirement open. |

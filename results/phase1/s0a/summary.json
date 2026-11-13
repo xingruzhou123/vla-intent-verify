@@ -1,6 +1,7 @@
 {
  "stage": "S0a checks",
- "date": "2026-11-11",
+ "date": "2026-11-13",
+ "first_run_date": "2026-11-11",
  "config": "configs/s0a.yaml",
  "criteria": {
   "tokenisation": "every full prompt (text + state string) of every cell and paraphrase has < 200 non-pad tokens",
@@ -18,7 +19,7 @@
  "disk": {
   "free_gb_before_download": 75.106799616,
   "free_gb_after_download": 45.87083776,
-  "free_gb_at_report": 45.456269312,
+  "free_gb_at_report": 42.886713344,
   "floor_gb": 40
  },
  "revisions": {
@@ -631,7 +632,193 @@
      "corr_of_std_same_index": -0.2265036610082237,
      "corr_of_std_permuted": 0.9779350749798237
     }
-   }
+   },
+   "permutation_test": {
+    "n_passes": 120,
+    "adapter": {
+     "state_dataset_index_per_checkpoint_index": [
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      14,
+      15
+     ],
+     "action_dataset_index_per_checkpoint_index": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      0,
+      1,
+      2,
+      3,
+      4
+     ]
+    },
+    "frac_in_range": 0.8181818181818182,
+    "pearson_r_pred_vs_recorded": 0.9444842999058914,
+    "gripper_sign_agreement": 1.0,
+    "sub_criteria": {
+     "in_range_ge_0.99": false,
+     "pearson_r_gt_0.3": true,
+     "gripper_sign_ge_0.7": true
+    },
+    "pass": false,
+    "per_dim_pearson_r": [
+     0.8459909290978467,
+     0.5062805322181496,
+     0.5434621978492898,
+     null,
+     0.9453289514457713,
+     0.5756941344917335,
+     0.46535541751110165,
+     0.8715127208435257,
+     0.44975667992477686,
+     0.2702964451747087,
+     0.2858283886265088,
+     0.9496671650967756
+    ],
+    "in_range_by_dataset": {
+     "pepijn223/robocasa_CoffeeSetupMug": {
+      "share_in_range_per_dim": [
+       0.0,
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "max_excursion_outside_range_per_dim": [
+       0.0013,
+       0.0013,
+       0.0007,
+       0.0,
+       0.0047,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.009
+      ],
+      "dataset_range_has_zero_width": [
+       true,
+       true,
+       true,
+       true,
+       true,
+       false,
+       false,
+       false,
+       false,
+       false,
+       false,
+       false
+      ]
+     },
+     "pepijn223/robocasa_PickPlaceCounterToCabinet": {
+      "share_in_range_per_dim": [
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ],
+      "max_excursion_outside_range_per_dim": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0045,
+       0.0078,
+       0.0,
+       0.0011,
+       0.0,
+       0.0,
+       0.0,
+       0.0078
+      ],
+      "dataset_range_has_zero_width": [
+       false,
+       false,
+       false,
+       true,
+       false,
+       false,
+       false,
+       false,
+       false,
+       false,
+       false,
+       false
+      ]
+     }
+    },
+    "max_excursion_on_zero_width_dims": 0.004689931869506836,
+    "frac_in_range_excluding_zero_width_dims": 1.0,
+    "determinism_max_abs_diff": 0.0,
+    "state_tokens": {
+     "share_saturated_adapted": 0.2833333333333333,
+     "max_saturated_of_16_in_a_frame": 7,
+     "share_saturated_per_checkpoint_dim": [
+      0.13,
+      0.0,
+      0.3,
+      0.13,
+      0.53,
+      0.7,
+      0.17,
+      0.5,
+      0.53,
+      0.0,
+      0.0,
+      0.0,
+      0.2,
+      0.4,
+      0.47,
+      0.47
+     ],
+     "expected_share_abs_z_gt_1_adapted": 0.245154230929554,
+     "expected_share_abs_z_gt_1_unadapted": 0.6972957482284285,
+     "example_prompt": "<bos>Task: Pick the mug from the counter and place it under the coffee machine dispenser., State: 74 83 61 59 -1 9 255 2 255 64 128 128 220 157 222 32;\nAction: "
+    },
+    "time_per_pass_s": {
+     "mean": 0.15706199148426886,
+     "median": 0.15467047691345215,
+     "p95": 0.17297216653823852,
+     "first": 0.5905170440673828
+    },
+    "peak_vram_gib": 8.869768142700195
+   },
+   "checks_run_without_adapter": true
   },
   "pi05_libero": {
    "repo": "lerobot/pi05_libero_finetuned_v044",
@@ -981,7 +1168,9 @@
      "note": "every image and state feature of the checkpoint config was present in the dataset frames with the configured dimension (asserted at run time)"
     }
    }
-  },
+  }
+ },
+ "removed_from_s0a": {
   "pi05_droid": {
    "repo": "lerobot/pi05_droid",
    "role": "cross-dataset (open loop)",
@@ -1142,22 +1331,21 @@
      "pass": null,
      "note": "not measured: no forward pass was run because the inputs cannot be constructed; the weights are stored fp32 (16.57 GB)"
     }
-   }
+   },
+   "note": "removed by owner decision 2026-11-13; see notes/droid_feasibility.md. The findings of the first run are kept here."
   }
  },
+ "second_non_libero_checkpoint": "open: S0a now has at most one non-LIBERO checkpoint",
  "all_pass": false,
  "failed_checks": [
   "pi05_robocasa: denormalisation",
   "pi05_robocasa: observation_keys",
-  "pi05_droid: observation_keys",
-  "pi05_droid: denormalisation",
-  "pi05_droid: droid_speed",
-  "pi05_droid: droid_episodes"
+  "pi05_robocasa: permutation_test (sub-criteria failed: in_range_ge_0.99)"
  ],
  "effects_computed": false,
  "forward_passes_run": {
   "pi05_robocasa": 720,
   "pi05_libero": 720,
-  "pi05_droid": 0
+  "pi05_robocasa_permutation_test": 120
  }
 }

@@ -281,10 +281,73 @@ def robocasa_layout():
     return out
 
 
+def permtest():
+    """De-normalisation check on the adapted pi05_robocasa run (cell A0, 30 frames x 4 passes), frozen criteria."""
+    import re
+    ck = cfg["checkpoints"]["pi05_robocasa"]
+    meta = json.load(open(RUNS / "pi05_robocasa_adapted_permtest.json"))
+    den = np.load(RUNS / "pi05_robocasa_adapted_permtest.npz")["denorm"]
+    nrm = np.load(RUNS / "pi05_robocasa_adapted_permtest.npz")["norm"]
+    rec = np.load(RUNS / "pi05_robocasa_adapted_recorded.npz")
+    units = json.load(open(RUNS / "pi05_robocasa_adapted_units.json"))
+    rows = meta["rows"]
+    U = len(units)
+    allrec = np.concatenate([rec[f"act_{i}"] for i in range(U)])
+    live = allrec.std(0) > 1e-6
+    inside = tot = 0
+    P, R, gs, sat, per_ds = [], [], [], [], {}
+    for i, r in enumerate(rows):
+        if r["pass"] != 0:
+            continue
+        u = units[r["unit"]]
+        st = json.load(open(ROOT / "data/s0a" / u["dataset"].replace("/", "__") / "meta/stats.json"))["action"]
+        lo, hi = np.array(st["min"]), np.array(st["max"])
+        w = 0.1 * (hi - lo)
+        ok = (den[i] >= lo - w) & (den[i] <= hi + w)
+        inside += int(ok[:, live].sum()); tot += int(ok[:, live].size)
+        d = per_ds.setdefault(u["dataset"], {"ok": [], "dev": [], "zero_width": (hi - lo == 0).tolist()})
+        d["ok"].append(ok.mean(0)); d["dev"].append(np.maximum(np.maximum(lo - den[i], den[i] - hi), 0).max(0))
+        rr = rec[f"act_{r['unit']}"][r["frame"]:r["frame"] + CMP]
+        P.append(den[i][:len(rr)]); R.append(rr)
+        gs.append(np.sign(den[i][0, ck["grip_dim"]]) == np.sign(rr[0, ck["grip_dim"]]))
+        t = [int(x) for x in re.search(r"State: ([-\d ]+);", r["prompt"]).group(1).split()]
+        sat.append([x in (-1, 255) for x in t])
+    P, R = np.concatenate(P), np.concatenate(R)
+    pr = float(np.corrcoef(P[:, live].ravel(), R[:, live].ravel())[0, 1])
+    frac = inside / tot
+    dmax = max(float(np.abs(nrm[i] - nrm[i - 1]).max()) for i, r in enumerate(rows) if r["pass"] == 1)
+    # expected saturation: share of |z| > 1 under the checkpoint's mean/std statistics, unit episodes
+    from safetensors.numpy import load_file
+    snap = glob.glob(str(pathlib.Path.home() / ".cache/huggingface/hub/models--lerobot--pi05_robocasa/snapshots/*"))[0]
+    n = load_file(glob.glob(snap + "/policy_preprocessor_step_*_normalizer_processor.safetensors")[0])
+    S_ = np.concatenate([rec[f"state_{i}"] for i in range(U)])
+    perm = ck["adapter"]["state_dataset_index_per_checkpoint_index"]
+    z = lambda X: float((np.abs((X - n["observation.state.mean"]) / (n["observation.state.std"] + 1e-8)) > 1).mean())
+    out = {
+        "n_passes": meta["n_passes"], "adapter": meta["adapter"],
+        "frac_in_range": frac, "pearson_r_pred_vs_recorded": pr, "gripper_sign_agreement": float(np.mean(gs)),
+        "sub_criteria": {"in_range_ge_0.99": bool(frac >= 0.99), "pearson_r_gt_0.3": bool(pr > 0.3),
+                         "gripper_sign_ge_0.7": bool(np.mean(gs) >= 0.7)},
+        "pass": bool(frac >= 0.99 and pr > 0.3 and np.mean(gs) >= 0.7),
+        "per_dim_pearson_r": [None if R[:, j].std() < 1e-6 else float(np.corrcoef(P[:, j], R[:, j])[0, 1]) for j in range(P.shape[1])],
+        "in_range_by_dataset": {k: {"share_in_range_per_dim": np.mean(v["ok"], 0).round(3).tolist(),
+                                    "max_excursion_outside_range_per_dim": np.max(v["dev"], 0).round(4).tolist(),
+                                    "dataset_range_has_zero_width": v["zero_width"]} for k, v in per_ds.items()},
+        "max_excursion_on_zero_width_dims": float(max(np.max(v["dev"], 0)[np.array(v["zero_width"])].max() for v in per_ds.values() if any(v["zero_width"]))),
+        "frac_in_range_excluding_zero_width_dims": float(np.mean(np.concatenate([np.mean(v["ok"], 0)[~np.array(v["zero_width"]) & live] for v in per_ds.values()]))),
+        "determinism_max_abs_diff": dmax,
+        "state_tokens": {"share_saturated_adapted": float(np.mean(sat)), "max_saturated_of_16_in_a_frame": int(np.sum(sat, 1).max()),
+                         "share_saturated_per_checkpoint_dim": np.mean(sat, 0).round(2).tolist(),
+                         "expected_share_abs_z_gt_1_adapted": z(S_[:, perm]), "expected_share_abs_z_gt_1_unadapted": z(S_),
+                         "example_prompt": rows[0]["prompt"]},
+        "time_per_pass_s": meta["time_per_pass_s"], "peak_vram_gib": meta["peak_vram_gib"]}
+    return out
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     dl = json.load(open(ROOT / "data/s0a/download_log.json"))
-    S = {"stage": "S0a checks", "date": "2026-11-11", "config": "configs/s0a.yaml", "criteria": cfg["criteria"],
+    S = {"stage": "S0a checks", "date": "2026-11-13", "first_run_date": "2026-11-11", "config": "configs/s0a.yaml", "criteria": cfg["criteria"],
          "disk": {"free_gb_before_download": dl["free_gb_before"], "free_gb_after_download": dl["free_gb_after"],
                   "free_gb_at_report": shutil.disk_usage("/home").free / 1e9, "floor_gb": 40},
          "revisions": {i["repo"]: i["revision"] for i in dl["items"]},
@@ -299,11 +362,23 @@ def main():
                                        "its output was read in the wrong order"]}
         for c in ("context_sentence", "matched_control", "icc"):
             S["checkpoints"]["pi05_robocasa"]["checks"][c]["interpretable"] = False
+    # owner decisions 2026-11-13: pi05_droid removed from S0a; permutation test on pi05_robocasa
+    S["removed_from_s0a"] = {"pi05_droid": {**S["checkpoints"].pop("pi05_droid"), "note": "removed by owner decision "
+                             "2026-11-13; see notes/droid_feasibility.md. The findings of the first run are kept here."}}
+    S["checkpoints"]["pi05_robocasa"]["permutation_test"] = permtest()
+    S["checkpoints"]["pi05_robocasa"]["checks_run_without_adapter"] = True
+    S["second_non_libero_checkpoint"] = "open: S0a now has at most one non-LIBERO checkpoint"
     fails = [(n, c) for n, r in S["checkpoints"].items() for c, v in r["checks"].items() if v["pass"] is False]
     S["all_pass"] = len(fails) == 0
     S["failed_checks"] = [f"{n}: {c}" for n, c in fails]
+    pt = S["checkpoints"]["pi05_robocasa"]["permutation_test"]
+    if not pt["pass"]:
+        S["failed_checks"].append("pi05_robocasa: permutation_test (sub-criteria failed: "
+                                  + ", ".join(k for k, v in pt["sub_criteria"].items() if not v) + ")")
+    S["all_pass"] = False if not pt["pass"] else S["all_pass"]
     S["effects_computed"] = False
     S["forward_passes_run"] = {n: r.get("n_passes", 0) for n, r in S["checkpoints"].items()}
+    S["forward_passes_run"]["pi05_robocasa_permutation_test"] = pt["n_passes"]
     json.dump({"all_pass": S["all_pass"], "failed": S["failed_checks"]}, open(RUNS / "checks_passed.json", "w"))
     json.dump(S, open(OUT / "summary.json", "w"), indent=1)
     from report_s0a import write_report

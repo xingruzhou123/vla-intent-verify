@@ -32,8 +32,28 @@ the PI-original conversion and the closer match to RedVLA's checkpoint lineage.
 | Id | Revision | Size | Note |
 |---|---|---|---|
 | `lerobot/pi05_robocasa` | `3206f645` | 9.35 GB bf16 | base `lerobot/pi05_base`; state/action dimension order differs from the `pepijn223/robocasa_*` datasets — see `results/phase1/s0a/report.md` |
-| `lerobot/pi05_droid` | `72824c0a` | 16.57 GB fp32 | ships no normaliser statistics and no model card; not usable with `lerobot/droid_100` as is — same report |
+| `lerobot/pi05_droid` | `72824c0a` | 16.57 GB fp32 | ships no normaliser statistics and no model card; not usable with `lerobot/droid_100` as is. Removed from S0a (owner, 2026-11-13); see `notes/droid_feasibility.md`. The 16.57 GB are still in the HF cache |
 
 Measured in S0a (bf16, `compile_model=false`, batch 1): 0.154 s per 50-step chunk and 8.87 GiB peak for both
 `pi05_libero_finetuned_v044` and `pi05_robocasa`. `PI05Policy.from_pretrained(repo, compile_model=False)` does not
 override the checkpoint config (the LIBERO checkpoint compiled, 276 s); pass a modified `config=` instead.
+
+### `pi05_robocasa` input/output adapter (documented 2026-11-13; defined in `configs/s0a.yaml`)
+
+The checkpoint's normaliser statistics use a different dimension order from the `pepijn223/robocasa_*` datasets and
+from `lerobot/envs/robocasa.py` in the pinned LeRobot.
+
+| | Datasets and LeRobot wrapper | Checkpoint |
+|---|---|---|
+| `observation.state` (16) | base_pos(3), base_quat(4), ee_pos_rel(3), ee_quat_rel(4), gripper_qpos(2) | ee_pos_rel(3), ee_quat_rel(4), base_pos(3), base_quat(4), gripper_qpos(2) |
+| `action` (12) | base_motion(4), control_mode(1), ee_pos(3), ee_rot(3), gripper(1) | ee_pos(3), ee_rot(3), gripper(1), base_motion(4), control_mode(1) |
+
+- State, before normalisation: `state_ckpt[i] = state_dataset[p[i]]`, `p = [7,8,9,10,11,12,13,0,1,2,3,4,5,6,14,15]`.
+- Action, after de-normalisation: `action_dataset[q[i]] = action_ckpt[i]`, `q = [5,6,7,8,9,10,11,0,1,2,3,4]`.
+- Status: inferred from statistics; tested open loop on 30 frames (r vs recorded actions −0.15 → 0.94, gripper sign
+  agreement 0.37 → 1.00). The frozen in-range sub-criterion was not met (0.818; the shortfall is on dimensions with a
+  zero-width recorded range), so the adapter is **not yet accepted as validated**. Training layout undocumented;
+  recovery proposal in `notes/robocasa_layout_recovery.md`.
+- Closed loop (code read, not run): the pinned wrapper feeds the datasets' order, so it needs the same adapter — a
+  processor step reordering `observation.state` before the normaliser and one reordering the action after the
+  un-normaliser, or an environment wrapper doing both.
