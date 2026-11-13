@@ -25,6 +25,10 @@ required before S0b. Pilot numbers: `results/phase1/s0a/report.md`.
 **Revision 5 (2026-11-13, calibration round).** §12: the bounded calibration round did not establish reliable speed
 control by prompt on `pi05_robocasa`; prompt search stops. Numbers: `results/phase1/s0a/report.md`.
 
+**Revision 6 (owner decisions, 2026-11-13, after the calibration round).** §13: calibration outcome recorded per
+checkpoint; option 2 paused; internal speed-controllability test (preparatory, not a Green-B claim); route-2
+proposal written (`notes/route2_finetune_proposal.md`, nothing authorised); scope note.
+
 **What is frozen.** The decision rule of §4.1 and the checkpoint roles of §4.3 are the owner's text. Metric
 *definitions* (§2.1, §2.2) and cells (§1) are my proposal and stand unless the owner changes them. Numeric thresholds,
 sample sizes and splits for the confirmatory run (**S0b** and later) are **not frozen yet**: they are set after S0a
@@ -667,3 +671,56 @@ unit-level SD definition), not externally justified thresholds.
 
 The fine-tuning route (creating explicit manner control and testing zero-shot transfer from risk descriptions) was
 left as an optional draft in the earlier instruction and has not been written.
+
+---
+
+## 13. Revision 6 — owner decisions after the calibration round (2026-11-13)
+
+### 13.1 Calibration outcome, per checkpoint (replaces any pooled wording in §12)
+
+- **`pi05_robocasa`:** the tested appended sentences ("slowly", "quickly", "gently", "upright", and six neutral
+  sentences) all shifted the action proxy by a similar amount, about −28 % to −31 %; "slowly" and "quickly" were
+  indistinguishable.
+- **`pi05_libero`:** all effects were below 1 % of the base level.
+- **Conclusion:** "On the open-loop action proxy, reliable speed-semantic control by prompting was not established on
+  either checkpoint."
+- **Methodological point:** on `pi05_robocasa` the tested appended sentences produce similar shifts, so every
+  appended-sentence contrast must be compared against matched neutral sentences.
+- The RoboCasa place-frame hot-water difference is an observation to re-test, not a manner response.
+
+### 13.2 Option 2 (change checkpoint) — paused
+
+"No usable candidate checkpoint has been verified; download and interface-validation costs are being controlled."
+
+### 13.3 Option 1 — internal speed-controllability test on `pi05_robocasa` (approved, small)
+
+A preparatory test for the risk-semantic transfer branch. It is not a Green-B claim: "prompting weaker than steering"
+is already reported by Häon et al. (arXiv 2509.00328). Pre-registration: `configs/speed_direction_test.yaml`
+(commit `e9ec0e2`), covering direct activation interventions only, direction extraction with matching on phase,
+end-effector position and distance to the target, splits by complete episode (train / validation / test, the test
+evaluated once), scales including negative ones against 40 random directions of matched norm, sanity checks, and the
+pass criterion. Result: `results/phase1/s0a/report.md`, section "Internal speed-controllability test".
+
+**Result (test split, evaluated once): pass.** Site chosen on the validation split: layer 15 of the action expert,
+all flow steps, scale α* = 4. On 30 held-out episodes the proxy changes monotonically with the scale in 27 units
+(criterion: 24), from −32.0 % at −α* to +55.4 % at +α*; the ±α* difference is 8.3 times the 95th percentile of 40
+random directions of equal norm; the displacement direction is preserved (median cosine 0.98 / 0.97) and gripper and
+control-mode signs are unchanged. Caveats: the rotation-command magnitude also changes (+43 % / +14 % at ±α*), so
+the direction is not specific to translation; the effect of +α* differs between the two tasks (+94 % vs +17 %); the
+direction comes from recorded-speed labels with residual imbalance (0.68 SD in distance to the target for the mug
+task); open loop, one checkpoint, one noise seed; the pass thresholds are the assistant's proposal.
+
+A pass is worded: "an internal direction was found that changes the translational action proxy without visibly
+breaking task-relevant outputs." It does not establish controllable executed speed, and it does not show that
+fine-tuning will be easy.
+
+### 13.4 Route 2 — written, not authorised
+
+`notes/route2_finetune_proposal.md`: fine-tune π0.5 (LoRA, A100) on re-simulated RoboCasa demonstrations at
+different manners labelled only with explicit manner instructions, then test zero-shot transfer from risk
+descriptions against matched neutral sentences. No run, install or download has been made for it.
+
+### 13.5 Scope
+
+This round serves the risk-semantic transfer branch only. The original "object-intent check + safety contract"
+direction (plan_v0.1) is still to be evaluated; it is neither closed nor passed by this round.

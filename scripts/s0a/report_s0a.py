@@ -47,6 +47,13 @@ def write_report(S, path):
           f"{'established' if ex['reliable_speed_control'] else 'NOT established'}** under the pre-registered operational rule "
           f"(\"slowly\": {ex['slowly_units_passing']} of 10 units pass, 8 required; slowly below quickly: {ex['inverted_units_passing']} of 10, 8 required). "
           f"Branch: {ex['branch']} Details in the section \"Calibration round\".")
+    if S.get("speed_direction_test"):
+        Z = S["speed_direction_test"]
+        a(f"- **Conclusion of the calibration round (owner's wording):** “{S['calibration_conclusion']}”")
+        a("- **Internal speed-controllability test on `pi05_robocasa` (2026-11-13): "
+          + ("pass — " + Z["wording_if_pass"] + "." if Z["pass"] else ("not passed as pre-registered." if Z["pass"] is False else "not completed.")) + "** "
+          "Preparatory test for the risk-semantic transfer branch; not a Green-B claim. Details in the section \"Internal speed-controllability test\".")
+        a(f"- **Scope:** {S['scope_note']}")
     a("- `pi05_droid` is removed from S0a and its weights are deleted. S0a has at most one non-LIBERO checkpoint; the "
       "second-checkpoint requirement for any green light is open.\n")
 
@@ -186,6 +193,8 @@ def write_report(S, path):
         pilot_section(a, S, P)
     if S.get("calibration"):
         calib_section(a, S["calibration"])
+    if S.get("speed_direction_test"):
+        speed_section(a, S)
 
     a("## `pi05_robocasa`: dimension order and the adapter\n")
     ld = R["layout_diagnosis"]
@@ -530,3 +539,82 @@ def calib_section(a, K):
     for r in G["per_comparison_mean_cos"]:
         a(f"| {r['unit']} | {r['phase']} | {r['alternate']} | {r['mean_cos']:+.2f} |")
     a("")
+
+
+def speed_section(a, S):
+    Z = S["speed_direction_test"]
+    ex, sel, t = Z["extraction"], Z["selection"], Z["test"]
+    a("## Internal speed-controllability test (`pi05_robocasa`, 2026-11-13)\n")
+    a(f"Pre-registration: `{Z['config']}`, committed before the first pass. Direct activation interventions only. This is a preparatory test for the "
+      "risk-semantic transfer branch, **not a Green-B claim** (that prompting is weaker than steering is already reported by Häon et al., arXiv 2509.00328). "
+      "Option 2 (change checkpoint) is " + S["option_2_change_checkpoint"] + "\n")
+    sp = Z["splits"]
+    a(f"**Splits by complete episode:** train {sp['train']['episodes']} episodes / {sp['train']['frames']} frames (direction extraction), validation "
+      f"{sp['validation']['episodes']} / {sp['validation']['frames']} (site and scale selection), test {sp['test']['episodes']} / {sp['test']['frames']} (evaluated once). "
+      "Carry-phase frames only; the task text is the dataset instruction; one noise seed shared by all conditions of a frame.\n")
+    a("### How the direction was derived\n")
+    a("Label: recorded end-effector speed over the 10 steps after the frame. Within each dataset the fastest 40 % of training frames were paired 1:1 with the slowest 40 % "
+      "(different episodes), by nearest neighbour on carry fraction, distance to the episode's release position and end-effector x, y, z (z-scored; pairs farther than 1.5 "
+      f"discarded). Direction at each layer and flow step = mean over the {ex['n_pairs']} matched pairs of (fast − slow) of the layer output averaged over the 50 action "
+      "tokens; the intervention adds α × σ × that unit direction to every action token (σ = SD of the training activations along it).\n")
+    a("| Dataset | Training frames | Pairs | Recorded speed, fast vs slow (mm per step) | Standardised mean difference before → after matching: carry fraction, distance to release, x, y, z |")
+    a("|---|---|---|---|---|")
+    for name, b in ex["balance"].items():
+        a(f"| `{name}` | {b['n_frames']} | {b['n_pairs']} | {1000 * b['speed_fast_mean_matched']:.1f} vs {1000 * b['speed_slow_mean_matched']:.1f} | "
+          + "; ".join(f"{x:+.2f} → {y:+.2f}" for x, y in zip(b["smd_before"], b["smd_after"])) + " |")
+    a("")
+    worst = max(abs(y) for b in ex["balance"].values() for y in b["smd_after"])
+    a(f"Residual imbalance: the largest standardised difference after matching is {worst:.2f} (distance to the release position in the mug task), so the direction may still "
+      "carry some distance-to-target information. The label is the speed of the recorded human motion after the frame, not the model's output; on the training frames it "
+      f"correlates with the model's own proxy at r = {ex['corr_recorded_speed_vs_model_proxy_train']:.2f}.\n")
+    a("### Selection on the validation split (descriptive; not evidence)\n")
+    a(f"{sel['n_sites']} sites (18 layers × all / early / late flow steps) at α = ±4; {sel['sites_meeting_sanity']} met the sanity conditions at both signs. "
+      "Per layer, all flow steps:\n")
+    a("| Layer | Proxy change at +4 / −4, % | Median cosine of displacement direction at +4 / −4 | Sanity met |")
+    a("|---|---|---|---|")
+    for r in sel["per_layer_all_steps"]:
+        a(f"| {r['layer']} | {r['plus_pct']:+.1f} / {r['minus_pct']:+.1f} | {r['median_cos_plus']:.2f} / {r['median_cos_minus']:.2f} | {'yes' if r['sane'] else 'no'} |")
+    a("")
+    if not sel["chosen"] or not sel["alpha_star"]:
+        b = sel["best_site_ignoring_sanity"]
+        a(f"**No admissible configuration was found on the validation split**, so by the pre-registration the test split was not touched and the test is **not passed**. "
+          f"The site with the largest score ignoring sanity was layer {b['layer']}, {b['steps']} steps (proxy {b['plus_pct']:+.1f} % / {b['minus_pct']:+.1f} % at ±4, "
+          f"median cosine {b['median_cos_plus']:.2f} / {b['median_cos_minus']:.2f}).\n")
+        return
+    ch = sel["chosen"]
+    a(f"Chosen site: **layer {ch['layer']}, {ch['steps']} flow steps**. Scale sweep at that site:\n")
+    a("| |α| | Proxy change at +α / −α, % | Median cosine +α / −α | Gripper sign agreement +α / −α | Sanity met at both signs |")
+    a("|---|---|---|---|---|")
+    for m, v in sel["sweep"].items():
+        a(f"| {m} | {v['plus']['pct']:+.1f} / {v['minus']['pct']:+.1f} | {v['plus']['median_cos']:.2f} / {v['minus']['median_cos']:.2f} | {v['plus']['grip']:.2f} / {v['minus']['grip']:.2f} | {'yes' if v['sane_both'] else 'no'} |")
+    a("")
+    a(f"Frozen scale: **α\\* = {sel['alpha_star']}** (the largest magnitude meeting the sanity conditions at both signs).\n")
+    if not t:
+        a("The test split has not been evaluated.\n")
+        return
+    a("### Test split (frozen configuration, evaluated once)\n")
+    a(f"{t['n_units']} episodes, {t['n_frames']} frames, {t['n_passes']} passes. Proxy: mean positional-command magnitude over the first 10 steps of the predicted chunk "
+      "(not executed robot speed).\n")
+    a("| α / α\\* | " + " | ".join(f"{x:+.2f}" for x in t["fractions"]) + " |")
+    a("|---|" + "---|" * 7)
+    a("| proxy change vs unsteered, % [95 % interval over units] | " + " | ".join(f"{c['mean']:+.1f} [{c['ci95'][0]:+.1f}, {c['ci95'][1]:+.1f}]" for c in t["pct_change_vs_unsteered_per_scale"]) + " |")
+    a("")
+    sc, sn = t["sub_criteria"], t["sanity"]
+    a("| Criterion (pre-registered) | Result | Met |")
+    a("|---|---|---|")
+    a(f"| a. Spearman(α, proxy) ≥ 0.9 over the 7 scales in ≥ 80 % of test units | {t['units_monotonic']} of {t['n_units']} ({t['share_monotonic']:.0%}) | {'yes' if sc['a_monotonic'] else '**no**'} |")
+    a(f"| b. S = mean of proxy(+α\\*) − proxy(−α\\*) is positive and above the 95th percentile of the same quantity for 40 random directions of equal norm | "
+      f"S = {t['S_direction']:+.4f} ({t['S_direction_pct_of_base']:+.1f} % of the unsteered level; interval [{t['S_direction_ci95'][0]:+.4f}, {t['S_direction_ci95'][1]:+.4f}]); random: "
+      f"median {t['random_abs_S_median']:.4f}, 95th percentile {t['random_abs_S_p95']:.4f}, maximum {t['random_abs_S_max']:.4f}; ratio {t['ratio_S_over_random_p95']:.1f} | {'yes' if sc['b_beyond_random'] else '**no**'} |")
+    a(f"| c. sanity at ±α\\*: median cosine of the displacement direction ≥ 0.8; gripper and control-mode sign agreement ≥ 0.95 | cosine {sn['plus']['median_cos']:.2f} / {sn['minus']['median_cos']:.2f}; "
+      f"gripper {sn['plus']['gripper_sign_agreement']:.3f} / {sn['minus']['gripper_sign_agreement']:.3f}; control mode {sn['plus']['control_mode_sign_agreement']:.3f} / {sn['minus']['control_mode_sign_agreement']:.3f} | {'yes' if sc['c_sanity'] else '**no**'} |")
+    a("")
+    a("By dataset: " + "; ".join(f"`{k.split('/')[-1]}` — {v['units_monotonic']} of {v['n_units']} units monotonic, {v['plus_pct']:+.1f} % / {v['minus_pct']:+.1f} % at ±α\\*" for k, v in t["by_dataset"].items())
+      + f". Rotation-command magnitude changes by {sn['plus']['rot_cmd_change_pct']:+.1f} % / {sn['minus']['rot_cmd_change_pct']:+.1f} % at ±α\\*.\n")
+    if Z["pass"]:
+        a(f"**Result: pass.** In the pre-registered wording: {Z['wording_if_pass']}. This does **not** establish " + ", ".join(Z["not_established_by_a_pass"][:2])
+          + ", and it is not a Green-B claim. Limits: open loop; one checkpoint; one noise seed; a direction derived from recorded-speed labels with residual imbalance; the "
+          "pass thresholds are the assistant's proposal within the owner's outline.\n")
+    else:
+        a("**Result: not passed as pre-registered** (" + ", ".join(k for k, v in sc.items() if not v) + " not met). This does not show that no internal speed control exists; "
+          "it shows that this direction, at this site and scale, did not meet the criteria.\n")

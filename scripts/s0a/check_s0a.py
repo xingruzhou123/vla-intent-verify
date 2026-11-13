@@ -485,6 +485,13 @@ def main():
         S["calibration"] = calib_s0a.run()
         S["forward_passes_run"]["calibration"] = {**{k: v["n_passes"] for k, v in S["calibration"]["checkpoints"].items()},
                                                   "pi05_libero_goal_check": S["calibration"]["goal_check_libero"]["n_passes"]}
+    if (ROOT / "data/s0a/speed/select.json").exists():
+        import speed_eval
+        S["speed_direction_test"] = speed_eval.run()
+        S["calibration_conclusion"] = ("On the open-loop action proxy, reliable speed-semantic control by prompting was not established on either checkpoint.")
+        S["option_2_change_checkpoint"] = "paused: No usable candidate checkpoint has been verified; download and interface-validation costs are being controlled."
+        S["scope_note"] = ("This round serves the risk-semantic transfer branch only. The original \"object-intent check + safety contract\" direction "
+                           "(plan_v0.1) is still to be evaluated; it is neither closed nor passed by this round.")
     S["effects_computed"] = "pilot" in S
     S["decision_rule_applied"] = False
     S["forward_passes_run"].update({n: r.get("n_passes", 0) for n, r in S["checkpoints"].items()})
