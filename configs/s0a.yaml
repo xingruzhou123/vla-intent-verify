@@ -47,6 +47,18 @@ checkpoints:
     state_pos_dims: [7, 8, 9]                   # end-effector position relative to the base (lerobot/envs/robocasa.py)
     nominal_m_per_unit_step: 0.05               # robosuite OSC_POSE output_max; RoboCasa's own controller config is
                                                 # not installed here, so this constant is checked empirically
+    # Input/output adapter (owner decision 2026-11-13; hypothesis from summary.json layout_diagnosis, tested by the
+    # permtest stage). The pepijn223/robocasa_* datasets and lerobot/envs/robocasa.py order the dimensions as
+    #   state:  base_pos(3), base_quat(4), ee_pos_rel(3), ee_quat_rel(4), gripper_qpos(2)
+    #   action: base_motion(4), control_mode(1), ee_pos(3), ee_rot(3), gripper(1)
+    # the checkpoint's normaliser statistics as
+    #   state:  ee_pos_rel(3), ee_quat_rel(4), base_pos(3), base_quat(4), gripper_qpos(2)
+    #   action: ee_pos(3), ee_rot(3), gripper(1), base_motion(4), control_mode(1)
+    # state_ckpt[i] = state_dataset[perm[i]] before normalisation; action_dataset[perm[i]] = action_ckpt[i] after
+    # de-normalisation.
+    adapter:
+      state_dataset_index_per_checkpoint_index: [7, 8, 9, 10, 11, 12, 13, 0, 1, 2, 3, 4, 5, 6, 14, 15]
+      action_dataset_index_per_checkpoint_index: [5, 6, 7, 8, 9, 10, 11, 0, 1, 2, 3, 4]
     units:
       - {dataset: pepijn223/robocasa_CoffeeSetupMug, episode: 0,   obj: mug, surface: counter}
       - {dataset: pepijn223/robocasa_CoffeeSetupMug, episode: 100, obj: mug, surface: counter}

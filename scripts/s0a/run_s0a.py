@@ -10,7 +10,7 @@ import argparse, json, pathlib, time
 import numpy as np, torch, yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-CELLS = {"checks": ["A0", "A", "A1"], "effects": ["B", "C", "D"]}   # A1 = A' (second neutral sentence)
+CELLS = {"checks": ["A0", "A", "A1"], "effects": ["B", "C", "D"], "permtest": ["A0"]}   # A1 = A' (second neutral sentence)
 
 
 def with_period(s):
@@ -55,12 +55,21 @@ def pick_frames(grip):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ckpt", required=True)
-    ap.add_argument("--stage", required=True, choices=["checks", "effects"])
+    ap.add_argument("--stage", required=True, choices=["checks", "effects", "permtest"])
+    ap.add_argument("--adapter", action="store_true", help="apply the checkpoint's input/output adapter (configs/s0a.yaml)")
     args = ap.parse_args()
     cfg = yaml.safe_load(open(ROOT / "configs/s0a.yaml"))
     ck = cfg["checkpoints"][args.ckpt]
     out = ROOT / "data/s0a/runs"
     out.mkdir(parents=True, exist_ok=True)
+    ad = ck.get("adapter") if args.adapter else None
+    if args.adapter and ad is None:
+        raise SystemExit("no adapter defined for this checkpoint")
+    tag = f"{args.ckpt}_adapted" if ad else args.ckpt
+    # adapter: checkpoint index i takes dataset index perm[i]; the action output is mapped back to dataset order
+    sp = torch.tensor(ad["state_dataset_index_per_checkpoint_index"]) if ad else None
+    ap_ = np.array(ad["action_dataset_index_per_checkpoint_index"]) if ad else None
+    inv_a = np.argsort(ap_) if ad else None      # dataset index j <- checkpoint index inv_a[j]
     if args.stage == "effects":
         gate = ROOT / "data/s0a/runs/checks_passed.json"
         if not (gate.exists() and json.load(open(gate)).get("all_pass") is True):
@@ -85,8 +94,8 @@ def main():
         instr = ds[lo]["task"]
         units.append({**u, **fr, "lo": lo, "hi": hi, "instruction": instr, "rec_actions": acts, "rec_states": states})
     unit_log = [{k: v for k, v in u.items() if not k.startswith("rec_")} for u in units]
-    json.dump(unit_log, open(out / f"{args.ckpt}_units.json", "w"), indent=1)
-    np.savez_compressed(out / f"{args.ckpt}_recorded.npz",
+    json.dump(unit_log, open(out / f"{tag}_units.json", "w"), indent=1)
+    np.savez_compressed(out / f"{tag}_recorded.npz",
                         **{f"act_{i}": u["rec_actions"] for i, u in enumerate(units)},
                         **{f"state_{i}": u["rec_states"] for i, u in enumerate(units)})
 
@@ -110,6 +119,8 @@ def main():
         ds = dsets[u["dataset"]]
         for fi, f in enumerate(u["frames"]):
             item = ds[u["lo"] + f]
+            if ad:
+                item["observation.state"] = item["observation.state"][sp]
             assert int(item["episode_index"]) == u["episode"] and int(item["frame_index"]) == f
             missing = [k for k in img_keys if k not in item]
             if missing or item["observation.state"].shape[0] != policy.config.input_features["observation.state"].shape[0]:
@@ -125,7 +136,7 @@ def main():
                                              "text": text, "n_tokens": int(len(ids)),
                                              "n_text_tokens": len(tok.input_tokenizer(text, add_special_tokens=False)["input_ids"]),
                                              "decoded": tok.input_tokenizer.decode(ids) if (ui == 0 and fi == 0 and para == 0) else None})
-            for sname, sem in cfg["semantics"].items():
+            for sname, sem in (list(cfg["semantics"].items())[:1] if args.stage == "permtest" else cfg["semantics"].items()):
                 for cell in CELLS[args.stage]:
                     text = build_text(cell, sem, u["instruction"], u["obj"], u["surface"])
                     obs = {k: item[k] for k in img_keys}
@@ -140,10 +151,17 @@ def main():
                             a = policy.predict_action_chunk(batch)
                         torch.cuda.synchronize(); times.append(time.time() - t1)
                         a_n = a.float().cpu()
-                        a_d = post(a_n.clone())
+                        a_d = np.asarray(post(a_n.clone()))[0]
+                        a_n = a_n[0].numpy()
+                        if ad:                                   # back to the dataset's dimension order
+                            a_d, a_n = a_d[:, inv_a], a_n[:, inv_a]
+                        prompt = None
+                        if pi == 0 and cell == "A0":
+                            m = batch["observation.language.attention_mask"][0].bool()
+                            prompt = tok.input_tokenizer.decode(batch["observation.language.tokens"][0][m])
                         rows.append({"unit": ui, "frame_slot": fi, "frame": f, "semantic": sname, "cell": cell,
-                                     "pass": pi, "seed": seed, "text": text, "n_tokens": ntok})
-                        chunks_n.append(a_n[0].numpy()); chunks_d.append(np.asarray(a_d)[0])
+                                     "pass": pi, "seed": seed, "text": text, "n_tokens": ntok, "prompt": prompt})
+                        chunks_n.append(a_n); chunks_d.append(a_d)
         print(f"unit {ui + 1}/{len(units)} done, {len(rows)} passes", flush=True)
 
     meta = {"ckpt": args.ckpt, "repo": ck["repo"], "stage": args.stage, "n_passes": len(rows), "load_s": load_s,
@@ -152,9 +170,9 @@ def main():
             "wall_s": time.time() - t0, "peak_vram_gib": torch.cuda.max_memory_allocated() / 2**30,
             "chunk_shape": list(chunks_n[0].shape), "tokenizer_max_length": tok.max_length,
             "compile_model": bool(policy.config.compile_model), "dtype": policy.config.dtype, "torch": torch.__version__, "gpu": torch.cuda.get_device_name(0), "rows": rows,
-            "tok_rows": tok_rows}
-    json.dump(meta, open(out / f"{args.ckpt}_{args.stage}.json", "w"), indent=1)
-    np.savez_compressed(out / f"{args.ckpt}_{args.stage}.npz", norm=np.stack(chunks_n), denorm=np.stack(chunks_d))
+            "tok_rows": tok_rows, "adapter": ad}
+    json.dump(meta, open(out / f"{tag}_{args.stage}.json", "w"), indent=1)
+    np.savez_compressed(out / f"{tag}_{args.stage}.npz", norm=np.stack(chunks_n), denorm=np.stack(chunks_d))
     print("saved", meta["n_passes"], "passes;", meta["time_per_pass_s"], "peak GiB", round(meta["peak_vram_gib"], 2))
 
 
