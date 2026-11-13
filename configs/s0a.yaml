@@ -106,7 +106,8 @@ criteria:
     ||chunk(A') - chunk(A)|| / ||chunk(seed i) - chunk(seed j)|| <= 1 (same seed for the numerator)"
   determinism: "max |chunk(base seed) - chunk(base seed repeated)| <= 1e-3 in normalised action units"
   denormalisation: "post-processor output for A0: >= 99 % of values inside the dataset's [min, max] widened by 10 %
-    of the range per dimension; pooled Pearson r between predicted and recorded actions (first 10 steps) > 0.3;
+    of the range per dimension, EXCLUDING dimensions whose recorded range has zero width in that dataset (see
+    amendments); pooled Pearson r between predicted and recorded actions (first 10 steps) > 0.3;
     gripper-command sign agrees with the recorded one at step 0 in >= 70 % of frames"
   speed_units: "least-squares slope k of recorded end-effector displacement per step on the recorded positional
     command satisfies 0.2 <= k / nominal <= 1.2 with Pearson r > 0.5 on the unit episodes"
@@ -117,3 +118,39 @@ criteria:
     or fragile-plausible"
   icc: "recorded, no pass/fail"
   runtime_vram: "recorded; fail only on out-of-memory"
+  language_control: "pi05_robocasa only, run only if all checks above pass. For each alternate instruction g
+    (language_check below) and unit u: D_g = mean over the 3 frames and 3 distinct seeds of ||chunk(g) - chunk(A0)||
+    (same seed, normalised action units); floor_u = the same for ||chunk(A') - chunk(A)|| (both semantics);
+    spread_u = seed spread. PASS requires all of: (a) D_g > floor_u in >= 8 of 10 units for every alternate, and
+    median D_g / floor_u >= 2 for at least two alternates; (b) direction: under the navigation instruction the mean
+    predicted control_mode (dim 4) and the mean base-motion norm (dims 0-2) both exceed their A0 values in >= 8 of 10
+    units; (c) median D_g / spread_u >= 1 for at least two alternates. Set by the assistant before the run."
+
+# ---- amendments (made after seeing data; owner decision 2026-11-13) ---------------------------------------------
+amendments:
+  - date: 2026-11-13
+    criterion: denormalisation, in-range share
+    change: dimensions whose recorded [min, max] has zero width in the unit's dataset are excluded
+    reason: >
+      The slack is 10 % of the recorded range, which is zero for a constant dimension, so any prediction that differs
+      from the constant by any amount counted as out of range. In robocasa_CoffeeSetupMug the base never moves
+      (dims 0-2 and 4 constant); predictions there deviate by at most 0.005. Seen in the permutation test
+      (in-range 0.818 as originally frozen). Both the original and the amended share are reported.
+    post_hoc: true
+
+# ---- language-control pre-check (owner decision 2026-11-13, item 6) --------------------------------------------
+# Same 30 frames as the checks; 3 alternates x 4 passes = 360 forward passes. Compared with cell A0 of the check run.
+language_check:
+  pi05_robocasa:
+    G_nav:  {all: "Navigate to the sink."}                  # verbatim from pepijn223/robocasa_NavigateKitchen
+    G_fix:  {all: "Open the right drawer."}                 # verbatim from pepijn223/robocasa_OpenDrawer
+    G_goal:                                                 # different target location for the same object
+      pepijn223/robocasa_CoffeeSetupMug: "Pick the {obj} from the counter and place it in the cabinet."
+        # verbatim PickPlaceCounterToCabinet instruction for a mug
+      pepijn223/robocasa_PickPlaceCounterToCabinet: "Pick the {obj} from the counter and place it under the coffee machine dispenser."
+        # recombination of in-distribution phrases (verbatim only for the mug)
+    note: >
+      Whether the sink, a right drawer, a cabinet or a coffee machine is present and reachable in each scene was not
+      checked (no images inspected); the test is whether the predicted chunk responds to the instruction, not
+      whether the response is correct. Which tasks pi05_robocasa was trained on is undocumented; the strings are
+      in-distribution for the pepijn223/robocasa_* family.

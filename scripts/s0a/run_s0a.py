@@ -10,7 +10,8 @@ import argparse, json, pathlib, time
 import numpy as np, torch, yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-CELLS = {"checks": ["A0", "A", "A1"], "effects": ["B", "C", "D"], "permtest": ["A0"]}   # A1 = A' (second neutral sentence)
+CELLS = {"checks": ["A0", "A", "A1"], "effects": ["B", "C", "D"], "permtest": ["A0"],
+         "langcheck": ["G_nav", "G_fix", "G_goal"]}   # A1 = A' (second neutral sentence)
 
 
 def with_period(s):
@@ -55,7 +56,7 @@ def pick_frames(grip):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ckpt", required=True)
-    ap.add_argument("--stage", required=True, choices=["checks", "effects", "permtest"])
+    ap.add_argument("--stage", required=True, choices=["checks", "effects", "permtest", "langcheck"])
     ap.add_argument("--adapter", action="store_true", help="apply the checkpoint's input/output adapter (configs/s0a.yaml)")
     args = ap.parse_args()
     cfg = yaml.safe_load(open(ROOT / "configs/s0a.yaml"))
@@ -70,6 +71,10 @@ def main():
     sp = torch.tensor(ad["state_dataset_index_per_checkpoint_index"]) if ad else None
     ap_ = np.array(ad["action_dataset_index_per_checkpoint_index"]) if ad else None
     inv_a = np.argsort(ap_) if ad else None      # dataset index j <- checkpoint index inv_a[j]
+    if args.stage == "langcheck":
+        gate = ROOT / "data/s0a/runs/checks_passed.json"
+        if not (gate.exists() and json.load(open(gate)).get("all_pass") is True):
+            raise SystemExit("langcheck refused: checks have not all passed")
     if args.stage == "effects":
         gate = ROOT / "data/s0a/runs/checks_passed.json"
         if not (gate.exists() and json.load(open(gate)).get("all_pass") is True):
@@ -136,9 +141,14 @@ def main():
                                              "text": text, "n_tokens": int(len(ids)),
                                              "n_text_tokens": len(tok.input_tokenizer(text, add_special_tokens=False)["input_ids"]),
                                              "decoded": tok.input_tokenizer.decode(ids) if (ui == 0 and fi == 0 and para == 0) else None})
-            for sname, sem in (list(cfg["semantics"].items())[:1] if args.stage == "permtest" else cfg["semantics"].items()):
+            for sname, sem in (list(cfg["semantics"].items())[:1] if args.stage in ("permtest", "langcheck") else cfg["semantics"].items()):
                 for cell in CELLS[args.stage]:
-                    text = build_text(cell, sem, u["instruction"], u["obj"], u["surface"])
+                    if args.stage == "langcheck":
+                        g = cfg["language_check"][args.ckpt][cell]
+                        text = g.get("all", g.get(u["dataset"], "")).format(obj=u["obj"])
+                        sname = "none"
+                    else:
+                        text = build_text(cell, sem, u["instruction"], u["obj"], u["surface"])
                     obs = {k: item[k] for k in img_keys}
                     obs["observation.state"] = item["observation.state"]
                     obs["task"] = text
