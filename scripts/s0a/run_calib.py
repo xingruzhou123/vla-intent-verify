@@ -15,10 +15,10 @@ def with_period(s):
 def calib_texts(C, instr, obj, surface):
     f = lambda t: t.format(obj=obj, surface=surface)
     i = with_period(instr)
-    out = []
+    out = [("M", "base", 0, instr)]
     for k, t in enumerate(C["appended"]["neutral"]):
         out.append(("M", "neutral", k, f"{i} {f(t)}"))
-    for fam in ("slow", "gentle", "upright"):
+    for fam in ("slow", "quick", "gentle", "upright"):
         for k, t in enumerate(C["appended"][fam]):
             out.append(("M", fam, k, f"{i} {f(t)}"))
     for k, t in enumerate(C["prefix"]["neutral"]):

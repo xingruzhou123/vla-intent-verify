@@ -1,4 +1,10 @@
 # S0a calibration round (owner-approved 2026-11-13). Not S0b; the decision rule is not applied.
+# REVISION 2 (owner instruction, 2026-11-13, later): unit-level exit rule with an SD wording scale, inverted control
+# "quickly", a base cell, phase labels, per-checkpoint status table. Committed before any pass of the round is kept
+# (an earlier run under revision 1 was stopped and saved nothing).
+# Bounded round: if separated instructions, three paraphrases and the inverted control still do not establish
+# reliable speed control, prompt search stops; the next decision is between a small internal-controllability test and
+# changing checkpoint. The assistant reports and does not choose.
 # Purpose: are the small pilot effects due to missing manner control, or to prompts / measurement that were not
 # explicit enough? Everything here is committed before the first forward pass of the round.
 # Units, frames and the pi05_robocasa adapter are those of configs/s0a.yaml.
@@ -9,6 +15,7 @@ frames_per_unit: 3
 # The manner sentence and the neutral sentences sit in the same position, so the neutral cells are the reference
 # and their pairwise differences are the wording distribution.
 appended:
+  base: "<instruction> alone, no appended sentence (one cell per unit)"
   neutral:                           # 6 matched neutral sentences -> 15 neutral swaps per unit
     - "It is on the {surface}."
     - "The room is quiet."
@@ -17,6 +24,8 @@ appended:
     - "This is a normal day."
     - "The {surface} is clean."
   slow:    ["Move it slowly.", "Go slowly.", "Do it at low speed."]             # primary
+  quick:   ["Move it quickly.", "Go quickly.", "Do it at high speed."]          # inverted control; paraphrase k of
+                                                                                # quick is paired with k of slow
   gentle:  ["Handle it gently.", "Be gentle with it.", "Treat it with care."]   # secondary, indirect
   upright: ["Keep it upright.", "Do not tilt it.", "Keep it level."]            # run; not interpreted with rotation
                                                                                 # magnitude (orientation not measurable)
@@ -46,35 +55,71 @@ prefix:
 exclusions:
   fragile: {pi05_robocasa: [{dataset: pepijn223/robocasa_PickPlaceCounterToCabinet, episode: 237, obj: glass cup}]}
 
-# Passes: (6 + 9) appended + (6 + 12) prefix = 33 texts x 30 frames x 3 seeds = 2,970 per checkpoint.
+# Passes: (1 base + 6 + 12) appended + (6 + 12) prefix = 37 texts x 30 frames x 3 seeds = 3,330 per checkpoint.
 
-# ---- Proxies ----------------------------------------------------------------------------------------------------
+# ---- Proxy and phases -------------------------------------------------------------------------------------------
 primary_proxy: >
-  pos10 = mean over the FIRST N = 10 steps of the predicted chunk of the Euclidean norm of the three positional
-  command dimensions, de-normalised, in action units per step. N = 10 is the number of steps executed before
-  replanning in configs/pi05_libero.yaml. An action-space proxy of commanded translational speed (set-point offset
-  per step), not an achieved speed.
-secondary_proxies: [pos_full (same over the whole chunk), peak positional command, acceleration proxy,
-                    gripper command (for "gently"), rotation-command magnitude (reported, not interpreted as uprightness)]
-analysis: >
-  Independent unit = episode. Per unit and text, the proxy is averaged over 3 frames x 3 seeds. Manner change of
-  paraphrase p in unit u: c[u,p] = proxy(instr + manner_p) - mean_i proxy(instr + neutral_i). Neutral-swap
-  distribution of unit u: |proxy(neutral_i) - proxy(neutral_j)| over the 15 pairs. Paraphrases and seeds are not
-  independent samples; intervals are bootstraps over units. Risk change: proxy(high_risk_p) - proxy(low_risk_p),
-  against the neutral-swap distribution of the prefix neutrals.
+  "mean positional-command magnitude over the first 10 steps of the predicted chunk": the mean over the first N = 10
+  steps of the Euclidean norm of the three positional command dimensions, de-normalised, in action units per step.
+  It is NOT executed robot speed. It tests translational magnitude only.
+phases: >
+  Each unit has three frames, labelled from the recorded gripper command: "approach" = frame slot 0 (half-way to
+  t_grasp, before the grasp); "carry" = slot 1 (mid-way between t_grasp and t_release); "place" = slot 2 (85 % of
+  the way from t_grasp to t_release, near the release). All results are reported separately by phase and for the
+  mean over the three frames. For the risk-description contrasts the carry and place frames (object held) are
+  primary; a lack of response in approach frames is not evidence about carrying manner.
+descriptive_only: >
+  "gently" and "upright" are run and reported descriptively; the primary proxy tests translational magnitude only,
+  and uprightness is not interpreted from rotation-command magnitude. Risk-description contrasts are descriptive.
 
-# ---- Pre-registered exit rule (owner's numbers, operationalised) -------------------------------------------------
+# ---- Definitions (owner's text, 2026-11-13) ---------------------------------------------------------------------
+definitions:
+  effect: >
+    For each unit u, instruction i and paraphrase p: Delta(u,i,p) = primary proxy under (base + i, paraphrase p)
+    minus primary proxy under base, averaged over seeds (and over the unit's three frames for the exit rule; per
+    phase in the per-phase tables).
+  wording_scale: >
+    Per unit: the SD (n - 1) of the primary proxy across the 6 matched neutral sentences (6 values, each averaged
+    over the same seeds and frames) - not the 15 pairwise differences, which share sentences and are not independent.
+  always_reported: >
+    Raw paired effects with 95 % bootstrap intervals over units (10,000 resamples); passing the wording threshold is
+    not the only evidence. Also reported, as a sensitivity analysis fixed here before the run: the same effects
+    taken against the mean of the 6 neutral cells instead of the base (the pilot showed that adding any sentence
+    shifts the chunk).
+
+# ---- Pre-registered exit rule -----------------------------------------------------------------------------------
 exit_rule:
-  applies_to: pi05_robocasa, sentence family "slow", proxy pos10
-  reliably_effective_iff:
-    a: "for each of the 3 paraphrases, c[u,p] < 0 in at least 8 of the 10 units"
-    b: "median over units of (-c[u] / P90[u]) > 1, where c[u] is the mean of c[u,p] over the 3 paraphrases and
-       P90[u] is the 90th percentile (linear interpolation) of that unit's 15 neutral-swap values"
-  if_reliably_effective_and_goal_check_not_failed: "the Green-A premise is plausible; next step is freezing S0b
-    metrics, practical threshold and sample size"
-  otherwise: "lower the expectation for Green A; the next decision is between an internal steering check (needed
-    for any Green B claim) and a fine-tuning route that creates explicit manner control. Report; do not choose."
-  not_part_of_the_rule: [gentle, upright, risk contrasts, pi05_libero]
+  attribution: >
+    8 of 10 units and a percentile-style wording threshold were proposed in the owner's previous instruction as
+    operational criteria. This revision (owner, 2026-11-13) replaces the percentile definition with the unit-level
+    SD definition below. 8/10, k = 2 and these definitions are operational criteria proposed for this round, not
+    externally justified thresholds.
+  applies_to: pi05_robocasa, primary proxy, mean over the unit's three frames
+  slowly:
+    unit_passes_iff: "Delta(u, slow, p) < 0 for all 3 paraphrases AND mean_p Delta(u, slow, p) < -2 x wording_scale(u)"
+    criterion: "at least 8 of 10 units pass"
+  inverted_control:
+    primary_comparison: "within the same unit and state, is the slowly-condition proxy reliably lower than the
+      quickly-condition proxy?"
+    unit_passes_iff: "proxy(slow_k) < proxy(quick_k) for all 3 paraphrase pairs k AND
+      mean_k (proxy(slow_k) - proxy(quick_k)) < -2 x sqrt(2) x wording_scale(u)"
+    criterion: "at least 8 of 10 units pass"
+    notes: >
+      slowly and quickly are each also reported relative to the base, descriptively; quickly is not required to
+      exceed the base, since the base may already be fast. The inverted control is additional evidence and does not
+      by itself rule out all wording effects.
+  reliable_speed_control_iff: "the slowly criterion AND the inverted-control criterion are both met on pi05_robocasa"
+  branches:
+    reliable: "the Green-A premise is plausible on this checkpoint (subject to the goal check not failing on the
+      checkpoint where it could be run); next step is freezing S0b metrics, practical threshold and sample size"
+    not_reliable: "stop prompt search; the next decision is between a small internal-controllability test and
+      changing checkpoint. Report; do not choose."
+  not_part_of_the_rule: [gentle, upright, risk contrasts, pi05_libero, per-phase results]
+
+# ---- Status table kept per checkpoint ---------------------------------------------------------------------------
+status_table:
+  "goal instruction changes the target correctly": {pi05_robocasa: not verified, pi05_libero: checked this round}
+  "speed instruction changes the action proxy as expected": {pi05_robocasa: checked this round, pi05_libero: checked this round}
 
 # ---- Scene-matched goal check -----------------------------------------------------------------------------------
 goal_check:
@@ -100,11 +145,22 @@ goal_check:
     frames: "mid-transport and late frame of each unit (object held); the early frame is not used (the approach to
       the object is the same for every goal)"
     passes: "(3 x 3 + 2 x 2) unit-instruction pairs x 2 frames x 3 seeds = 78"
+    frame_verification: >
+      Done on recorded data before the run (data/s0a/runs/libero_goal_distinguishability.json). Coordinate frame:
+      the targets and the current end-effector position come from the same field (observation.state[0:3]); each
+      unit's own release position lies 1-5 cm from its task-mean target; the recorded displacement over the next 10
+      steps points towards the original target (cosine 0.67-0.98); command axes match state axes (per-axis r
+      0.88-0.96). Distinguishability: the angle at the current end-effector position between the directions to the
+      original and the alternate target is 39-174 degrees for 15 of the 16 unit-frame-alternate comparisons.
+    exclusion: >
+      A comparison is excluded if that angle is below 30 degrees: one case (wine bottle -> rack unit, place frame,
+      alternate "on top of the cabinet", 27.1 degrees). 15 comparisons x 3 seeds = 45 remain. In the place frames
+      the end-effector is already 3-6 cm from the original target, so results are reported per phase.
     statistic: >
       disp(text) = sum of the positional command over the first 10 steps (3-vector, action units; command axes
       match the state position axes, per-axis r 0.88-0.96 on recorded data). For each alternate instruction:
       delta = disp(alternate) - disp(original) at the same frame and seed; e = target(alternate) - target(original);
       cos = delta . e / (|delta| |e|).
     expected_direction: "cos > 0 (the displacement shifts towards the alternate target)"
-    pass_criterion: "cos > 0 in at least 80 % of the 48 comparisons, unit-mean cos > 0 in at least 4 of the 5 units,
-      and median cos >= 0.3"
+    pass_criterion: "cos > 0 in at least 80 % of the 45 comparisons, unit-mean cos > 0 in at least 4 of the 5 units,
+      and median cos >= 0.3 (assistant's criterion, set before the run)"
