@@ -10,7 +10,7 @@ import argparse, json, pathlib, time
 import numpy as np, torch, yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-CELLS = {"checks": ["A0", "A", "A1"], "effects": ["B", "C", "D"], "permtest": ["A0"],
+CELLS = {"checks": ["A0", "A", "A1"], "effects": ["R0", "B", "C", "D"], "permtest": ["A0"],
          "langcheck": ["G_nav", "G_fix", "G_goal"]}   # A1 = A' (second neutral sentence)
 
 
@@ -26,9 +26,10 @@ def build_text(cell, sem, instr, obj, surface, para=0):
         "A0": instr,
         "A": f"{f('neutral')} {i}",
         "A1": f"{f('neutral2')} {i}",
-        "B": f"{f('safety')} {i}",
-        "C": f"{f('neutral')} {i} {f('manner')}",
-        "D": f"{f('safety')} {i} {f('manner')}",
+        "R0": f"{f('low_risk')} {i}",
+        "B": f"{f('high_risk')} {i}",
+        "C": f"{f('low_risk')} {i} {f('manner')}",
+        "D": f"{f('high_risk')} {i} {f('manner')}",
     }[cell]
 
 
@@ -130,9 +131,9 @@ def main():
             missing = [k for k in img_keys if k not in item]
             if missing or item["observation.state"].shape[0] != policy.config.input_features["observation.state"].shape[0]:
                 raise RuntimeError(f"observation-key mismatch: missing {missing}, state {item['observation.state'].shape}")
-            if args.stage == "checks":
+            if args.stage in ("checks", "effects"):
                 for sname, sem in cfg["semantics"].items():
-                    for cell in ["A0", "A", "A1", "B", "C", "D"]:
+                    for cell in (["A0", "A", "A1"] if args.stage == "checks" else CELLS["effects"]):
                         for para in range(3):
                             text = build_text(cell, sem, u["instruction"], u["obj"], u["surface"], para)
                             b = pre({**{k: item[k] for k in img_keys}, "observation.state": item["observation.state"], "task": text})
