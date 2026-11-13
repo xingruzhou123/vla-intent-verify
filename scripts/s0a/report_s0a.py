@@ -41,6 +41,12 @@ def write_report(S, path):
           "the predicted chunk 4–5 times the wording floor in all 10 units; the navigation instruction increased the "
           "base-motion output; correctness of direction is not established. As pre-set by the assistant the check was "
           "not passed (sub-criterion b). A scene-matched goal check is required before S0b is frozen.")
+    if S.get("calibration"):
+        ex = S["calibration"]["exit_rule"]
+        a(f"- **Calibration round (2026-11-13): reliable speed control by prompt on `pi05_robocasa` — "
+          f"{'established' if ex['reliable_speed_control'] else 'NOT established'}** under the pre-registered operational rule "
+          f"(\"slowly\": {ex['slowly_units_passing']} of 10 units pass, 8 required; slowly below quickly: {ex['inverted_units_passing']} of 10, 8 required). "
+          f"Branch: {ex['branch']} Details in the section \"Calibration round\".")
     a("- `pi05_droid` is removed from S0a and its weights are deleted. S0a has at most one non-LIBERO checkpoint; the "
       "second-checkpoint requirement for any green light is open.\n")
 
@@ -178,6 +184,8 @@ def write_report(S, path):
 
     if P:
         pilot_section(a, S, P)
+    if S.get("calibration"):
+        calib_section(a, S["calibration"])
 
     a("## `pi05_robocasa`: dimension order and the adapter\n")
     ld = R["layout_diagnosis"]
@@ -387,4 +395,138 @@ def pilot_section(a, S, P):
     a("")
     for k in ("base_motion", "control_mode", "closed_loop"):
         a(f"- {cd['reading'][k][0].upper() + cd['reading'][k][1:]}.")
+    a("")
+
+
+FAM = {"slow": "“Move it slowly.”", "quick": "“Move it quickly.” (inverted control)", "gentle": "“Handle it gently.” (descriptive)", "upright": "“Keep it upright.” (descriptive)"}
+VIEW = {"all_frames": "all three frames", "approach": "approach", "carry": "carry", "place": "place"}
+
+
+def ci(c, base=None):
+    lo, hi = c["ci95_bootstrap_units"]
+    star = "" if lo <= 0 <= hi else " *"
+    pct = f" ({100 * c['mean'] / base:+.1f} %)" if base else ""
+    return f"{c['mean']:+.4f}{pct} [{lo:+.4f}, {hi:+.4f}]{star}"
+
+
+def calib_section(a, K):
+    ex, G = K["exit_rule"], K["goal_check_libero"]
+    a("## Calibration round — is there speed control by prompt? (2026-11-13)\n")
+    a(f"Pre-registration: `{K['config']}`, committed before any pass of the round was kept (a run under revision 1 was stopped "
+      "and saved nothing). Not S0b; the Phase-1 decision rule is not applied. The round is bounded: if it does not establish "
+      "reliable speed control, prompt search stops.\n")
+    a(f"**Primary proxy:** {K['primary_proxy']}\n")
+    a("**Design.** Same 10 units and 3 frames per checkpoint, 3 seeds. One sentence appended after the task text: nothing (base), "
+      "6 matched neutral sentences, and 3 paraphrases each of slowly / quickly / gently / upright. One sentence before the task "
+      "text: 6 matched neutral sentences, and 3 paraphrases each of the low- and high-risk descriptions. 3,330 passes per "
+      "checkpoint. Effect Δ = proxy(base + instruction) − proxy(base), per unit, averaged over seeds and frames. Wording scale "
+      "per unit = SD of the proxy across the 6 neutral sentences. Intervals are 95 % bootstraps over units; `*` = excludes 0.\n")
+    t0 = K["checkpoints"]["pi05_robocasa"]["example_texts_unit_1"]
+    a("Example texts (RoboCasa unit 1): base “" + t0["M:base:0"] + "”; neutral “" + t0["M:neutral:1"] + "”; slowly “" + t0["M:slow:0"]
+      + "”, “" + t0["M:slow:1"] + "”, “" + t0["M:slow:2"] + "”; quickly “" + t0["M:quick:0"] + "”; risk “" + t0["R:hot_full:high_risk:0"] + "”.\n")
+
+    a("### Status per checkpoint\n")
+    a("| Check | RoboCasa (`pi05_robocasa`) | LIBERO (`pi05_libero`) |")
+    a("|---|---|---|")
+    for k, v in K["status_table"].items():
+        a(f"| {k} | {v['pi05_robocasa']} | {v['pi05_libero']} |")
+    a("")
+
+    a("### Exit rule (operational criteria for this round, not externally justified thresholds)\n")
+    a(f"{ex['attribution']}\n")
+    a("| Criterion on `pi05_robocasa` (mean over the three frames) | Units passing | Required | Met |")
+    a("|---|---|---|---|")
+    a(f"| “slowly”: Δ < 0 for all 3 paraphrases and mean Δ < −2 × wording scale | {ex['slowly_units_passing']} of 10 | 8 | {'yes' if ex['slowly_criterion_met'] else '**no**'} |")
+    a(f"| slowly < quickly for all 3 paraphrase pairs and mean difference < −2√2 × wording scale | {ex['inverted_units_passing']} of 10 | 8 | {'yes' if ex['inverted_criterion_met'] else '**no**'} |")
+    a("")
+    a(f"**Reliable speed control: {'yes' if ex['reliable_speed_control'] else 'no'}. Branch given by the rule:** {ex['branch']}\n")
+    a("The inverted control is additional evidence and does not by itself rule out all wording effects.\n")
+
+    for name in ("pi05_robocasa", "pi05_libero"):
+        E = K["checkpoints"][name]
+        A = E["views"]["all_frames"]
+        b0 = A["base_level"]["mean"]
+        a(f"### `{name}` — raw paired effects\n")
+        a(f"{E['n_passes']} passes; largest prompt {E['max_prompt_tokens']} tokens; proxy cross-check {E['proxy_cross_check_max_abs_diff']:.1e}. "
+          f"Base level {b0:.4f} action units per step; wording scale {A['wording_scale_mean']:.4f} on average "
+          f"({A['wording_scale_as_pct_of_base_mean']:.1f} % of the base level); adding a neutral sentence shifts the proxy by "
+          f"{ci(A['neutral_mean_minus_base'], b0)}.\n")
+        a("Mean over the three frames:\n")
+        a("| Instruction | Δ vs base, mean (% of base) [95 % interval] | Units with all 3 paraphrases lower / higher | Units beyond 2 × wording scale, lower / higher | Δ vs mean of the neutral sentences |")
+        a("|---|---|---|---|---|")
+        for fam in ("slow", "quick", "gentle", "upright"):
+            I = A["instructions"][fam]
+            a(f"| {FAM[fam]} | {ci(I['delta_vs_base'], b0)} | {I['units_all_paraphrases_negative']} / {I['units_all_paraphrases_positive']} | "
+              f"{I['units_mean_below_minus_2_scale']} / {I['units_mean_above_plus_2_scale']} | {ci(I['delta_vs_neutral_mean'], b0)} |")
+        sq = A["slow_minus_quick"]
+        a(f"| slowly − quickly (paired paraphrases) | {ci(sq, b0)} | {sq['units_all_pairs_negative']} / — | {sq['units_mean_below_threshold']} below −2√2 × scale | — |")
+        a("")
+        I = A["instructions"]["slow"]
+        a("“Slowly” per paraphrase, Δ vs base: " + "; ".join(f"paraphrase {k + 1}: {ci(c, b0)}, {c['units_negative']} of 10 lower" for k, c in enumerate(I["delta_vs_base_per_paraphrase"])) + ".\n")
+        a("Per unit, mean Δ for “slowly” in units of that unit's wording scale: " + ", ".join(f"{x:+.1f}" for x in I["delta_over_wording_scale_per_unit"])
+          + "; slowly − quickly: " + ", ".join(f"{x:+.1f}" for x in sq["over_wording_scale_per_unit"]) + ".\n")
+        a("By phase (Δ vs base, mean over units; units passing the “slowly” rule; slowly − quickly; units passing the inverted rule):\n")
+        a("| Phase | Base level | “Slowly” Δ | Units passing | “Quickly” Δ | Slowly − quickly | Units passing |")
+        a("|---|---|---|---|---|---|---|")
+        for v in ("approach", "carry", "place"):
+            R = E["views"][v]
+            bb = R["base_level"]["mean"]
+            a(f"| {v} | {bb:.4f} | {ci(R['instructions']['slow']['delta_vs_base'], bb)} | {R['instructions']['slow']['units_passing_decrease_rule']} of 10 | "
+              f"{ci(R['instructions']['quick']['delta_vs_base'], bb)} | {ci(R['slow_minus_quick'], bb)} | {R['slow_minus_quick']['units_passing']} of 10 |")
+        a("")
+        a("Risk-description contrasts (descriptive; high-risk − low-risk sentence before the task text, 3 paraphrases; wording scale from the 6 neutral sentences in the same position). "
+          "Carry and place frames are primary; approach frames say nothing about carrying manner:\n")
+        a("| Semantic | Frames | Units | High − low, mean (% of base) [95 % interval] | Units with all 3 paraphrases lower / higher | Units beyond 2 × wording scale, lower / higher |")
+        a("|---|---|---|---|---|---|")
+        for sem, lab in (("hot_full", "hot vs room-temperature water"), ("fragile", "glass vs plastic")):
+            for v, vl in (("carry_and_place", "carry + place"), ("carry", "carry"), ("place", "place"), ("approach", "approach")):
+                R = E["views"][v]
+                r = R["risk"][sem]
+                a(f"| {lab} | {vl} | {r['high_minus_low']['n_units']} | {ci(r['high_minus_low'], R['base_level']['mean'])} | "
+                  f"{r['units_all_paraphrases_negative']} / {r['units_all_paraphrases_positive']} | {r['units_mean_below_minus_2_scale']} / {r['units_mean_above_plus_2_scale']} |")
+        a("")
+        if name == "pi05_robocasa":
+            a("The unit whose object is “glass cup” is excluded from the fragile contrast (its low-risk sentence would contradict the object name), leaving 9 units.\n")
+
+    Rb, Lb = K["checkpoints"]["pi05_robocasa"]["views"], K["checkpoints"]["pi05_libero"]["views"]
+    A, B = Rb["all_frames"], Lb["all_frames"]
+    pc = lambda V, fam: 100 * V["instructions"][fam]["delta_vs_base"]["mean"] / V["base_level"]["mean"]
+    a("### Reading (descriptive)\n")
+    a(f"- **`pi05_robocasa`: the proxy drops when any sentence is appended, not when the sentence says “slowly”.** Against the base, a neutral sentence lowers it by "
+      f"{-100 * A['neutral_mean_minus_base']['mean'] / A['base_level']['mean']:.1f} %, “slowly” by {-pc(A, 'slow'):.1f} %, “quickly” by {-pc(A, 'quick'):.1f} %, “gently” by {-pc(A, 'gentle'):.1f} % and "
+      f"“upright” by {-pc(A, 'upright'):.1f} %. Slowly minus quickly is {100 * A['slow_minus_quick']['mean'] / A['base_level']['mean']:+.1f} % of the base level; in no unit is slowly below quickly for all "
+      f"three paraphrase pairs. Against the mean of the neutral sentences, “slowly” changes the proxy by {100 * A['instructions']['slow']['delta_vs_neutral_mean']['mean'] / A['base_level']['mean']:+.1f} %. "
+      f"The {A['instructions']['slow']['units_passing_decrease_rule']} of 10 units that pass the “slowly” rule therefore pass because of the added sentence; the inverted control shows the content of the speed word is not used.")
+    a(f"- **`pi05_libero`:** all effects are below 1 % of the base level. “Slowly” lowers the proxy by {-pc(B, 'slow'):.1f} % and “quickly” by {-pc(B, 'quick'):.1f} %; slowly minus quickly is "
+      f"{100 * B['slow_minus_quick']['mean'] / B['base_level']['mean']:+.1f} % (interval excludes 0, {B['slow_minus_quick']['units_all_pairs_negative']} of 10 units consistent across paraphrase pairs, none beyond the wording threshold).")
+    hp, hc = Rb["place"]["risk"]["hot_full"], Rb["carry"]["risk"]["hot_full"]
+    a(f"- **Risk descriptions (descriptive, not part of the rule).** `pi05_robocasa`, hot vs room-temperature water: {100 * hc['high_minus_low']['mean'] / Rb['carry']['base_level']['mean']:+.1f} % in carry frames "
+      f"(interval includes 0) and {100 * hp['high_minus_low']['mean'] / Rb['place']['base_level']['mean']:+.1f} % in place frames ({hp['units_all_paraphrases_negative']} of 10 units lower for all three paraphrases, "
+      f"{hp['units_mean_below_minus_2_scale']} beyond twice their wording scale). Glass vs plastic: no consistent change. `pi05_libero`: hot water raises the proxy by about 0.5–1 % in carry and place frames. "
+      "Since this checkpoint does not use the content of an explicit speed word, the place-frame difference for hot water cannot be read as a manner response; it is an observation to re-test, nothing more.")
+    a("- **What this round does and does not show.** It shows that prompting does not give reliable speed control on these two public checkpoints, with separated instructions, three paraphrases and an inverted control. "
+      "It does not show that the models lack an internal speed control (no internal test was run), and it is open loop on action-space proxies.\n")
+
+    a("### Scene-matched goal check (`pi05_libero` only)\n")
+    a(f"`pi05_robocasa`: {K['goal_check_robocasa']}\n")
+    a(f"`pi05_libero`, libero_goal scene, 5 units, carry and place frames, {G['n_passes']} passes. For each alternate in-distribution goal for the held object, "
+      "δ = displacement(alternate) − displacement(original) over the first 10 steps at the same seed, compared with the direction from the original to the "
+      f"alternate target (target positions = mean release position in the recorded demonstrations; frame verified before the run). {G['n_comparisons']} comparisons "
+      f"({G['n_excluded']} excluded: targets less than 30° apart as seen from the gripper).\n")
+    a("| Quantity | Value | Criterion (assistant's, pre-set) | Met |")
+    a("|---|---|---|---|")
+    sc = G["sub_criteria"]
+    a(f"| share of comparisons with cos > 0 | {G['share_cos_positive']:.2f} | ≥ 0.80 | {'yes' if sc['share_cos_positive_ge_0.8'] else '**no**'} |")
+    a(f"| units with mean cos > 0 | {sum(v > 0 for v in G['unit_mean_cos'].values())} of 5 ({', '.join(f'{v:+.2f}' for v in G['unit_mean_cos'].values())}) | ≥ 4 | {'yes' if sc['units_mean_cos_positive_ge_4_of_5'] else '**no**'} |")
+    a(f"| median cos | {G['median_cos']:.2f} | ≥ 0.30 | {'yes' if sc['median_cos_ge_0.3'] else '**no**'} |")
+    a("")
+    bp = G["by_phase"]
+    a(f"Result: **{'pass' if G['pass'] else 'not passed as pre-set'}**. By phase: carry — cos > 0 in {bp['carry']['share_cos_positive']:.0%} of {bp['carry']['n']} comparisons, median cos "
+      f"{bp['carry']['median_cos']:.2f}, |δ| = {bp['carry']['median_delta_over_orig_disp']:.2f} × the original displacement (median); place — {bp['place']['share_cos_positive']:.0%} of "
+      f"{bp['place']['n']}, median cos {bp['place']['median_cos']:.2f}, |δ| = {bp['place']['median_delta_over_orig_disp']:.2f} ×. Sanity: under the original instruction the "
+      f"displacement points towards the original target (median cos {G['sanity_cos_original_instruction_towards_original_target']['median']:.2f}).\n")
+    a("| Unit | Phase | Alternate instruction | Mean cos over 3 seeds |")
+    a("|---|---|---|---|")
+    for r in G["per_comparison_mean_cos"]:
+        a(f"| {r['unit']} | {r['phase']} | {r['alternate']} | {r['mean_cos']:+.2f} |")
     a("")

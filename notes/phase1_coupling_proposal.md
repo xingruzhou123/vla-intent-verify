@@ -22,6 +22,9 @@ and numbers: `results/phase1/s0a/report.md`.
 primary contrast is a risk-description contrast in natural sentences; the pilot's interpretation rules; what is
 required before S0b. Pilot numbers: `results/phase1/s0a/report.md`.
 
+**Revision 5 (2026-11-13, calibration round).** §12: the bounded calibration round did not establish reliable speed
+control by prompt on `pi05_robocasa`; prompt search stops. Numbers: `results/phase1/s0a/report.md`.
+
 **What is frozen.** The decision rule of §4.1 and the checkpoint roles of §4.3 are the owner's text. Metric
 *definitions* (§2.1, §2.2) and cells (§1) are my proposal and stand unless the owner changes them. Numeric thresholds,
 sample sizes and splits for the confirmatory run (**S0b** and later) are **not frozen yet**: they are set after S0a
@@ -612,3 +615,55 @@ checkpoint's actual training set is not identified (`notes/robocasa_layout_recov
    variance enters the unit-level SD.
 
 Spill and impact proxy thresholds (§10.2) stay open until S2. The second non-LIBERO checkpoint stays open.
+
+---
+
+## 12. Revision 5 — calibration round (2026-11-13) and what it changes
+
+Pre-registration: `configs/s0a_calibration.yaml` (revision 2, commit `85dfe0d`). The Phase-1 decision rule was not
+applied. The 8-of-10 and 2 × wording-scale criteria were operational criteria for this round (owner's proposal,
+unit-level SD definition), not externally justified thresholds.
+
+### 12.1 Outcome
+
+| Check | RoboCasa (`pi05_robocasa`) | LIBERO (`pi05_libero`) |
+|---|---|---|
+| goal instruction changes the target correctly | not verified (no unit with two targets at known positions in single frames) | checked: pass (carry frames: 24 of 24 comparisons in the expected direction, median cosine 0.96; place frames 57 %) |
+| speed instruction changes the action proxy as expected | checked: **no** — "slowly" passes in 7 of 10 units, "slowly below quickly" in 0 of 10 | checked: **no** — 6 of 10 and 0 of 10 |
+
+- On `pi05_robocasa`, appending *any* sentence lowers the primary proxy by about 28–31 % (neutral 28.3 %, "slowly"
+  30.3 %, "quickly" 31.0 %); slowly minus quickly is +0.8 % of the base level. The content of the speed word is not
+  used.
+- On `pi05_libero` every effect is below 1 % of the base level.
+- **Exit-rule branch:** reliable speed control by prompt is not established → **prompt search stops.** The next
+  decision is between a small internal-controllability test and changing checkpoint. That choice is the owner's.
+
+### 12.2 Consequences for the plan (for the owner to confirm)
+
+- **Green A's premise** (explicit manner prompts change the relevant metric) is not supported on the two public
+  checkpoints tested. Expectation for Green A on these checkpoints is lowered accordingly. This agrees with
+  arXiv 2610.21251 (public VLAs do not reliably follow appended How-level instructions).
+- **Green B** still requires showing that a controllable internal manner direction exists; nothing here tests that.
+- A null response to an implicit risk description on a checkpoint without usable manner control is uninformative
+  (§10.5 update); risk-description results from this round are descriptive only.
+- Design lessons carried forward to any later confirmatory design: a base cell and several matched neutral sentences
+  in the same position; an inverted control for every directional manner word; results by phase, with carry and
+  place frames primary for carrying manner; effects stated against the neutral sentences, since on `pi05_robocasa`
+  the sentence-addition effect is an order of magnitude larger than any content effect.
+- The requirements of §11.4 before S0b stand; the scene-matched goal check is done for LIBERO only.
+
+### 12.3 The two options named by the owner (described, not chosen)
+
+1. **Small internal-controllability test** on the existing checkpoints: find a speed direction in the action expert
+   (difference of activations between fast and slow recorded segments, or from the residual stream at the manner
+   sentence) and test whether adding it changes the primary proxy monotonically, beyond a random-direction control,
+   on held-out units. Note from the reading: for π0.5, attribution patching does not track activation patching
+   (arXiv 2610.10178), so the test should use direct activation interventions. Cost: no downloads, hooks on the
+   existing bf16 checkpoints, open loop; needs owner approval as the first S1 step.
+2. **Change checkpoint**: one with demonstrated language-conditioned manner or How-level control — for example a
+   model trained with segment-level How-level instructions as in arXiv 2610.21251 (WidowX / SIMPLER; availability of
+   weights unverified), or a base π0.5 checkpoint. Cost: new downloads (disk floor 40 GB; 59.5 GB free), a new
+   action-layout check, and the second-checkpoint question remains.
+
+The fine-tuning route (creating explicit manner control and testing zero-shot transfer from risk descriptions) was
+left as an optional draft in the earlier instruction and has not been written.

@@ -479,9 +479,15 @@ def main():
         S["pilot"] = effects_s0a.run()
     S["disk"]["free_gb_before_deleting_pi05_droid"] = 42.87
     S["disk"]["free_gb_after_deleting_pi05_droid"] = 59.51
+    S.setdefault("forward_passes_run", {})
+    if (RUNS / "pi05_libero_calib.json").exists() and (RUNS / "pi05_robocasa_adapted_calib.json").exists() and (RUNS / "pi05_libero_goal.json").exists():
+        import calib_s0a
+        S["calibration"] = calib_s0a.run()
+        S["forward_passes_run"]["calibration"] = {**{k: v["n_passes"] for k, v in S["calibration"]["checkpoints"].items()},
+                                                  "pi05_libero_goal_check": S["calibration"]["goal_check_libero"]["n_passes"]}
     S["effects_computed"] = "pilot" in S
     S["decision_rule_applied"] = False
-    S["forward_passes_run"] = {n: r.get("n_passes", 0) for n, r in S["checkpoints"].items()}
+    S["forward_passes_run"].update({n: r.get("n_passes", 0) for n, r in S["checkpoints"].items()})
     S["forward_passes_run"]["pi05_robocasa_permutation_test"] = pt["n_passes"]
     S["forward_passes_run"]["pi05_robocasa_first_run_without_adapter"] = first["n_passes"]
     S["forward_passes_run"]["pi05_robocasa_language_control"] = R.get("language_control", {}).get("n_passes", 0)
