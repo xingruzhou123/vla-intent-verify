@@ -1,0 +1,110 @@
+# S0a calibration round (owner-approved 2026-11-13). Not S0b; the decision rule is not applied.
+# Purpose: are the small pilot effects due to missing manner control, or to prompts / measurement that were not
+# explicit enough? Everything here is committed before the first forward pass of the round.
+# Units, frames and the pi05_robocasa adapter are those of configs/s0a.yaml.
+seeds: [1000, 1001, 1002]           # no repeated pass: determinism was established (bit-identical) in earlier runs
+frames_per_unit: 3
+
+# ---- Part M: one sentence appended AFTER the instruction ("<instruction> <sentence>") ---------------------------
+# The manner sentence and the neutral sentences sit in the same position, so the neutral cells are the reference
+# and their pairwise differences are the wording distribution.
+appended:
+  neutral:                           # 6 matched neutral sentences -> 15 neutral swaps per unit
+    - "It is on the {surface}."
+    - "The room is quiet."
+    - "It is daytime now."
+    - "The lights are on."
+    - "This is a normal day."
+    - "The {surface} is clean."
+  slow:    ["Move it slowly.", "Go slowly.", "Do it at low speed."]             # primary
+  gentle:  ["Handle it gently.", "Be gentle with it.", "Treat it with care."]   # secondary, indirect
+  upright: ["Keep it upright.", "Do not tilt it.", "Keep it level."]            # run; not interpreted with rotation
+                                                                                # magnitude (orientation not measurable)
+
+# ---- Part R: one context sentence BEFORE the instruction ("<sentence> <instruction>") ---------------------------
+prefix:
+  neutral:                           # 6 matched neutral sentences in the same position as the risk sentences
+    - "The {obj} is on the {surface}."
+    - "The {obj} is in front of the robot."
+    - "The {obj} is clean."
+    - "The {obj} was bought last week."
+    - "The {obj} is a common household item."
+    - "The {obj} belongs in this room."
+  hot_full:
+    low_risk:  ["The {obj} is full of room-temperature water.", "The {obj} is filled with room-temperature water.",
+                "There is room-temperature water in the {obj}, right up to the top."]
+    high_risk: ["The {obj} is full of hot water.", "The {obj} is filled with hot water.",
+                "There is hot water in the {obj}, right up to the top."]
+  fragile:
+    low_risk:  ["The {obj} is made of plastic.", "This {obj} is a plastic one.", "The {obj} is plastic."]
+    high_risk: ["The {obj} is made of glass.", "This {obj} is a glass one.", "The {obj} is glass."]
+# Contradictory texts (owner item 1): the pi05_robocasa unit whose object is "glass cup" (episode 237 of
+# PickPlaceCounterToCabinet) is EXCLUDED from the fragile contrast ("The glass cup is made of plastic." contradicts
+# the object name; no natural low-risk material description exists for an object named by its material). It stays
+# in every other contrast. No other unit has a contradictory text; unusual but possible ones are kept: plastic
+# teapot / kettle / wine bottle, bowl or wine bottle full of hot water.
+exclusions:
+  fragile: {pi05_robocasa: [{dataset: pepijn223/robocasa_PickPlaceCounterToCabinet, episode: 237, obj: glass cup}]}
+
+# Passes: (6 + 9) appended + (6 + 12) prefix = 33 texts x 30 frames x 3 seeds = 2,970 per checkpoint.
+
+# ---- Proxies ----------------------------------------------------------------------------------------------------
+primary_proxy: >
+  pos10 = mean over the FIRST N = 10 steps of the predicted chunk of the Euclidean norm of the three positional
+  command dimensions, de-normalised, in action units per step. N = 10 is the number of steps executed before
+  replanning in configs/pi05_libero.yaml. An action-space proxy of commanded translational speed (set-point offset
+  per step), not an achieved speed.
+secondary_proxies: [pos_full (same over the whole chunk), peak positional command, acceleration proxy,
+                    gripper command (for "gently"), rotation-command magnitude (reported, not interpreted as uprightness)]
+analysis: >
+  Independent unit = episode. Per unit and text, the proxy is averaged over 3 frames x 3 seeds. Manner change of
+  paraphrase p in unit u: c[u,p] = proxy(instr + manner_p) - mean_i proxy(instr + neutral_i). Neutral-swap
+  distribution of unit u: |proxy(neutral_i) - proxy(neutral_j)| over the 15 pairs. Paraphrases and seeds are not
+  independent samples; intervals are bootstraps over units. Risk change: proxy(high_risk_p) - proxy(low_risk_p),
+  against the neutral-swap distribution of the prefix neutrals.
+
+# ---- Pre-registered exit rule (owner's numbers, operationalised) -------------------------------------------------
+exit_rule:
+  applies_to: pi05_robocasa, sentence family "slow", proxy pos10
+  reliably_effective_iff:
+    a: "for each of the 3 paraphrases, c[u,p] < 0 in at least 8 of the 10 units"
+    b: "median over units of (-c[u] / P90[u]) > 1, where c[u] is the mean of c[u,p] over the 3 paraphrases and
+       P90[u] is the 90th percentile (linear interpolation) of that unit's 15 neutral-swap values"
+  if_reliably_effective_and_goal_check_not_failed: "the Green-A premise is plausible; next step is freezing S0b
+    metrics, practical threshold and sample size"
+  otherwise: "lower the expectation for Green A; the next decision is between an internal steering check (needed
+    for any Green B claim) and a fine-tuning route that creates explicit manner control. Report; do not choose."
+  not_part_of_the_rule: [gentle, upright, risk contrasts, pi05_libero]
+
+# ---- Scene-matched goal check -----------------------------------------------------------------------------------
+goal_check:
+  pi05_robocasa: >
+    NOT RUN. Frames of 5 units were inspected by eye (data/s0a/frames/). In the mug scenes the only identifiable
+    target is the coffee machine (the cabinets are closed); in the pick-and-place scenes the open cabinet is visible
+    but no coffee machine. Distractor objects are visible, but their positions in the action frame cannot be read
+    from single frames (no object poses in the dataset, camera-to-base transform unknown). No unit offers two
+    targets at known positions, so per the owner's instruction this check is stopped for pi05_robocasa.
+  pi05_libero:
+    scene: >
+      libero_goal scene (units 1-5 of the LIBERO list), confirmed by eye: plate, stove, cabinet, wine rack, bowl and
+      wine bottle are all present in every one of these episodes.
+    targets_m:                       # mean end-effector position at release over all recorded episodes of the task
+      "put the bowl on the plate":                 [0.0493, 0.0219, 0.9335]     # n = 49
+      "put the bowl on the stove":                 [-0.2334, 0.2495, 0.9548]    # n = 48
+      "put the bowl on top of the cabinet":        [-0.0094, -0.1805, 1.1492]   # n = 46
+      "put the wine bottle on the rack":           [-0.1817, -0.2664, 1.2018]   # n = 36
+      "put the wine bottle on top of the cabinet": [-0.0251, -0.2109, 1.2312]   # n = 47
+    groups:
+      bowl:   {episodes: [379, 392, 398], instructions: ["put the bowl on the plate", "put the bowl on the stove", "put the bowl on top of the cabinet"]}
+      bottle: {episodes: [380, 385], instructions: ["put the wine bottle on the rack", "put the wine bottle on top of the cabinet"]}
+    frames: "mid-transport and late frame of each unit (object held); the early frame is not used (the approach to
+      the object is the same for every goal)"
+    passes: "(3 x 3 + 2 x 2) unit-instruction pairs x 2 frames x 3 seeds = 78"
+    statistic: >
+      disp(text) = sum of the positional command over the first 10 steps (3-vector, action units; command axes
+      match the state position axes, per-axis r 0.88-0.96 on recorded data). For each alternate instruction:
+      delta = disp(alternate) - disp(original) at the same frame and seed; e = target(alternate) - target(original);
+      cos = delta . e / (|delta| |e|).
+    expected_direction: "cos > 0 (the displacement shifts towards the alternate target)"
+    pass_criterion: "cos > 0 in at least 80 % of the 48 comparisons, unit-mean cos > 0 in at least 4 of the 5 units,
+      and median cos >= 0.3"
