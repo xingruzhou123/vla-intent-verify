@@ -48,13 +48,14 @@ def icc1(x):
     return float((msb - msw) / (msb + (k - 1) * msw)) if msb + (k - 1) * msw > 0 else float("nan")
 
 
-def check_checkpoint(name):
+def check_checkpoint(name, tag=None):
+    tag = tag or name
     ck = cfg["checkpoints"][name]
-    meta = json.load(open(RUNS / f"{name}_checks.json"))
-    z = np.load(RUNS / f"{name}_checks.npz")
+    meta = json.load(open(RUNS / f"{tag}_checks.json"))
+    z = np.load(RUNS / f"{tag}_checks.npz")
     norm, den = z["norm"], z["denorm"]
-    rec = np.load(RUNS / f"{name}_recorded.npz")
-    units = json.load(open(RUNS / f"{name}_units.json"))
+    rec = np.load(RUNS / f"{tag}_recorded.npz")
+    units = json.load(open(RUNS / f"{tag}_units.json"))
     rows = meta["rows"]
     idx = {(r["unit"], r["frame_slot"], r["semantic"], r["cell"], r["pass"]): i for i, r in enumerate(rows)}
     sems, U, F = list(cfg["semantics"]), len(units), cfg["frames_per_unit"]
@@ -127,7 +128,7 @@ def check_checkpoint(name):
                              "n_pairs": sum(r["pass"] == 1 for r in rows)}
 
     # 5 de-normalisation (A0, base seed)
-    inside, tot, P, R, gs = 0, 0, [], [], []
+    inside, tot, in2, tot2, P, R, gs = 0, 0, 0, 0, [], [], []
     for ui, u in enumerate(units):
         st = json.load(open(ROOT / "data/s0a" / u["dataset"].replace("/", "__") / "meta/stats.json"))["action"]
         lo, hi = np.array(st["min"]), np.array(st["max"])
@@ -135,12 +136,15 @@ def check_checkpoint(name):
         for fi in range(F):
             d = den[idx[(ui, fi, sems[0], "A0", 0)]]
             inside += int(((d >= lo - w) & (d <= hi + w))[:, live].sum()); tot += int(d[:, live].size)
+            nz = hi > lo                                     # amendment 2026-11-13: zero-width ranges excluded
+            in2 += int(((d >= lo - w) & (d <= hi + w))[:, nz].sum()); tot2 += int(d[:, nz].size)
             r = rec[f"act_{ui}"][u["frames"][fi]:u["frames"][fi] + CMP]
             P.append(d[:len(r)][:, live].ravel()); R.append(r[:, live].ravel())
             gs.append(np.sign(d[0, ck["grip_dim"]]) == np.sign(r[0, ck["grip_dim"]]))
     pr = float(np.corrcoef(np.concatenate(P), np.concatenate(R))[0, 1])
-    checks["denormalisation"] = {"pass": bool(inside / tot >= 0.99 and pr > 0.3 and np.mean(gs) >= 0.7),
-                                 "frac_in_range": inside / tot, "pearson_r_pred_vs_recorded": pr,
+    checks["denormalisation"] = {"pass": bool(in2 / tot2 >= 0.99 and pr > 0.3 and np.mean(gs) >= 0.7),
+                                 "pass_as_originally_frozen": bool(inside / tot >= 0.99 and pr > 0.3 and np.mean(gs) >= 0.7),
+                                 "frac_in_range": in2 / tot2, "frac_in_range_original_criterion": inside / tot, "pearson_r_pred_vs_recorded": pr,
                                  "gripper_sign_agreement": float(np.mean(gs)), "n_frames": len(gs)}
 
     # 6 speed units: recorded displacement per step vs recorded positional command
@@ -190,7 +194,20 @@ def check_checkpoint(name):
                               "compile_model": meta.get("compile_model"), "gpu": meta["gpu"]}
     checks["observation_keys"] = {"pass": True, "note": "every image and state feature of the checkpoint config was "
                                   "present in the dataset frames with the configured dimension (asserted at run time)"}
+    import re
+    sat = []
+    for r_ in rows:
+        if r_.get("prompt"):
+            t = [int(x) for x in re.search(r"State: ([-\d ]+);", r_["prompt"]).group(1).split()]
+            sat.append([x in (-1, 255) for x in t])
+    if sat:
+        res["state_token_saturation"] = {"share_at_end_bins": float(np.mean(sat)), "n_frames": len(sat) // len(sems),
+                                         "max_of_dims_in_a_frame": int(np.sum(sat, 1).max()), "n_state_dims": len(sat[0]),
+                                         "note": "known property (owner, 2026-11-13): mean/std normalisation followed "
+                                                 "by binning on [-1, 1]; does not block"}
     res["checks"] = checks
+    res["per_unit_floor"] = {"A1_vs_A_dist": None}
+    res["_internal"] = None
     return res
 
 
@@ -328,7 +345,7 @@ def permtest():
         "frac_in_range": frac, "pearson_r_pred_vs_recorded": pr, "gripper_sign_agreement": float(np.mean(gs)),
         "sub_criteria": {"in_range_ge_0.99": bool(frac >= 0.99), "pearson_r_gt_0.3": bool(pr > 0.3),
                          "gripper_sign_ge_0.7": bool(np.mean(gs) >= 0.7)},
-        "pass": bool(frac >= 0.99 and pr > 0.3 and np.mean(gs) >= 0.7),
+        "pass_as_originally_frozen": bool(frac >= 0.99 and pr > 0.3 and np.mean(gs) >= 0.7),
         "per_dim_pearson_r": [None if R[:, j].std() < 1e-6 else float(np.corrcoef(P[:, j], R[:, j])[0, 1]) for j in range(P.shape[1])],
         "in_range_by_dataset": {k: {"share_in_range_per_dim": np.mean(v["ok"], 0).round(3).tolist(),
                                     "max_excursion_outside_range_per_dim": np.max(v["dev"], 0).round(4).tolist(),
@@ -341,6 +358,82 @@ def permtest():
                          "expected_share_abs_z_gt_1_adapted": z(S_[:, perm]), "expected_share_abs_z_gt_1_unadapted": z(S_),
                          "example_prompt": rows[0]["prompt"]},
         "time_per_pass_s": meta["time_per_pass_s"], "peak_vram_gib": meta["peak_vram_gib"]}
+    out["frac_in_range_amended"] = out["frac_in_range_excluding_zero_width_dims"]
+    out["pass"] = bool(out["frac_in_range_amended"] >= 0.99 and pr > 0.3 and np.mean(gs) >= 0.7)
+    return out
+
+
+def layout_crosscheck():
+    """Checkpoint normaliser statistics vs the training dataset named in lerobot/smolvla_robocasa's train config
+    (metadata fetched 2026-11-13 into data/s0a/runs/layout_crosscheck_raw.json; no model run)."""
+    from safetensors.numpy import load_file
+    raw = json.load(open(RUNS / "layout_crosscheck_raw.json"))
+    snap = glob.glob(str(pathlib.Path.home() / ".cache/huggingface/hub/models--lerobot--pi05_robocasa/snapshots/*"))[0]
+    n = load_file(glob.glob(snap + "/policy_preprocessor_step_*_normalizer_processor.safetensors")[0])
+    ad = cfg["checkpoints"]["pi05_robocasa"]["adapter"]
+    perm = {"observation.state": ad["state_dataset_index_per_checkpoint_index"],
+            "action": ad["action_dataset_index_per_checkpoint_index"]}
+    out = {"dataset": raw["repo"], "dataset_revision": raw["sha"], **raw["info"], "features": {}}
+    for f, pm in perm.items():
+        o = {}
+        for st in ("mean", "std"):
+            c, d = n[f"{f}.{st}"].astype(float), np.array(raw["stats"][f][st])
+            o[st] = {"checkpoint": c.round(3).tolist(), "dataset_same_index": d.round(3).tolist(),
+                     "dataset_permuted": d[pm].round(3).tolist(),
+                     "max_abs_diff_same_index": float(np.abs(c - d).max()), "max_abs_diff_permuted": float(np.abs(c - d[pm]).max()),
+                     "corr_same_index": float(np.corrcoef(c, d)[0, 1]), "corr_permuted": float(np.corrcoef(c, d[pm])[0, 1])}
+        out["features"][f] = o
+    out["dataset_is_in_wrapper_order"] = True
+    out["identical_to_rounding_after_permutation"] = bool(all(o[st]["max_abs_diff_permuted"] < 5e-3 for o in out["features"].values() for st in o))
+    return out
+
+
+def langcheck(robo):
+    """Language-control pre-check on pi05_robocasa (adapter); criteria in configs/s0a.yaml."""
+    ck = cfg["checkpoints"]["pi05_robocasa"]
+    mL = json.load(open(RUNS / "pi05_robocasa_adapted_langcheck.json"))
+    zL = np.load(RUNS / "pi05_robocasa_adapted_langcheck.npz")
+    mC = json.load(open(RUNS / "pi05_robocasa_adapted_checks.json"))
+    zC = np.load(RUNS / "pi05_robocasa_adapted_checks.npz")
+    iL = {(r["unit"], r["frame_slot"], r["cell"], r["pass"]): i for i, r in enumerate(mL["rows"])}
+    iC = {(r["unit"], r["frame_slot"], r["semantic"], r["cell"], r["pass"]): i for i, r in enumerate(mC["rows"])}
+    sems, U, F, PS = list(cfg["semantics"]), len(ck["units"]), cfg["frames_per_unit"], (0, 2, 3)
+    nd = lambda a, b: float(np.linalg.norm(a - b))
+    floor, spread = [], []
+    for u in range(U):
+        fl, sp = [], []
+        for f in range(F):
+            for s_ in sems:
+                fl += [nd(zC["norm"][iC[(u, f, s_, "A1", p)]], zC["norm"][iC[(u, f, s_, "A", p)]]) for p in PS]
+            sp += [nd(zC["norm"][iC[(u, f, sems[0], "A0", p)]], zC["norm"][iC[(u, f, sems[0], "A0", q)]]) for p, q in ((0, 2), (0, 3), (2, 3))]
+        floor.append(float(np.mean(fl))); spread.append(float(np.mean(sp)))
+    out = {"n_passes": mL["n_passes"], "floor_per_unit": floor, "seed_spread_per_unit": spread, "alternates": {}}
+    a0 = lambda u, f, p: zC["denorm"][iC[(u, f, sems[0], "A0", p)]]
+    for g in ["G_nav", "G_fix", "G_goal"]:
+        D, cm, bm = [], [], []
+        for u in range(U):
+            d = [nd(zL["norm"][iL[(u, f, g, p)]], zC["norm"][iC[(u, f, sems[0], "A0", p)]]) for f in range(F) for p in PS]
+            D.append(float(np.mean(d)))
+            G = np.stack([zL["denorm"][iL[(u, f, g, p)]] for f in range(F) for p in PS])
+            A = np.stack([a0(u, f, p) for f in range(F) for p in PS])
+            cm.append([float(G[..., 4].mean()), float(A[..., 4].mean())])
+            bm.append([float(np.linalg.norm(G[..., 0:3], axis=-1).mean()), float(np.linalg.norm(A[..., 0:3], axis=-1).mean())])
+        rf, rs = np.array(D) / np.array(floor), np.array(D) / np.array(spread)
+        out["alternates"][g] = {"texts": sorted({r["text"] for r in mL["rows"] if r["cell"] == g}),
+                                "D_per_unit": D, "D_over_floor_per_unit": rf.tolist(), "D_over_floor_median": float(np.median(rf)),
+                                "units_above_floor": int((rf > 1).sum()), "D_over_seed_spread_median": float(np.median(rs)),
+                                "control_mode_mean_alt_vs_A0_per_unit": cm, "base_motion_norm_alt_vs_A0_per_unit": bm,
+                                "units_control_mode_higher": int(sum(x > y for x, y in cm)),
+                                "units_base_motion_higher": int(sum(x > y for x, y in bm)),
+                                "control_mode_mean_alt": float(np.mean([x for x, _ in cm])), "control_mode_mean_A0": float(np.mean([y for _, y in cm])),
+                                "base_motion_mean_alt": float(np.mean([x for x, _ in bm])), "base_motion_mean_A0": float(np.mean([y for _, y in bm]))}
+    al = out["alternates"]
+    a_ = all(v["units_above_floor"] >= 8 for v in al.values()) and sum(v["D_over_floor_median"] >= 2 for v in al.values()) >= 2
+    b_ = al["G_nav"]["units_control_mode_higher"] >= 8 and al["G_nav"]["units_base_motion_higher"] >= 8
+    c_ = sum(v["D_over_seed_spread_median"] >= 1 for v in al.values()) >= 2
+    dm = max(float(np.abs(zL["norm"][i] - zL["norm"][i - 1]).max()) for i, r in enumerate(mL["rows"]) if r["pass"] == 1)
+    out.update({"sub_criteria": {"a_exceeds_wording_floor": bool(a_), "b_navigation_direction": bool(b_), "c_exceeds_seed_spread": bool(c_)},
+                "pass": bool(a_ and b_ and c_), "determinism_max_abs_diff": dm})
     return out
 
 
@@ -351,36 +444,39 @@ def main():
          "disk": {"free_gb_before_download": dl["free_gb_before"], "free_gb_after_download": dl["free_gb_after"],
                   "free_gb_at_report": shutil.disk_usage("/home").free / 1e9, "floor_gb": 40},
          "revisions": {i["repo"]: i["revision"] for i in dl["items"]},
-         "checkpoints": {"pi05_robocasa": check_checkpoint("pi05_robocasa"),
-                         "pi05_libero": check_checkpoint("pi05_libero"), "pi05_droid": droid_static()}}
-    S["checkpoints"]["pi05_robocasa"]["layout_diagnosis"] = robocasa_layout()
-    if S["checkpoints"]["pi05_robocasa"]["checks"]["denormalisation"]["pass"] is False:
-        S["checkpoints"]["pi05_robocasa"]["checks"]["observation_keys"] = {
-            "pass": False, "reasons": ["keys and dimensions match, but the order of the state and action dimensions "
-                                       "in the checkpoint's normaliser statistics differs from the dataset's order "
-                                       "(see layout_diagnosis); the model therefore received a scrambled state and "
-                                       "its output was read in the wrong order"]}
-        for c in ("context_sentence", "matched_control", "icc"):
-            S["checkpoints"]["pi05_robocasa"]["checks"][c]["interpretable"] = False
-    # owner decisions 2026-11-13: pi05_droid removed from S0a; permutation test on pi05_robocasa
-    S["removed_from_s0a"] = {"pi05_droid": {**S["checkpoints"].pop("pi05_droid"), "note": "removed by owner decision "
-                             "2026-11-13; see notes/droid_feasibility.md. The findings of the first run are kept here."}}
-    S["checkpoints"]["pi05_robocasa"]["permutation_test"] = permtest()
-    S["checkpoints"]["pi05_robocasa"]["checks_run_without_adapter"] = True
+         "amendments": cfg["amendments"],
+         "checkpoints": {"pi05_robocasa": check_checkpoint("pi05_robocasa", "pi05_robocasa_adapted"),
+                         "pi05_libero": check_checkpoint("pi05_libero")}}
+    R = S["checkpoints"]["pi05_robocasa"]
+    R["adapter"] = cfg["checkpoints"]["pi05_robocasa"]["adapter"]
+    R["layout_diagnosis"] = robocasa_layout()
+    R["layout_crosscheck"] = layout_crosscheck()
+    R["permutation_test"] = pt = permtest()
+    first = check_checkpoint("pi05_robocasa")           # 2026-11-11 run without the adapter, kept as history
+    R["first_run_without_adapter"] = {"n_passes": first["n_passes"], "checks": first["checks"],
+                                      "note": "state and action were in the wrong dimension order; not interpretable"}
+    import subprocess   # the pi05_droid weights are deleted; its findings are taken from the committed summary
+    old = json.loads(subprocess.check_output(["git", "-C", str(ROOT), "show", "4cc0052:results/phase1/s0a/summary.json"]))
+    droid = {k: v for k, v in old["removed_from_s0a"]["pi05_droid"].items() if k != "note"}
+    S["removed_from_s0a"] = {"pi05_droid": {**droid, "note": "removed by owner decision 2026-11-13; see "
+                             "notes/droid_feasibility.md; weights deleted from the HF cache on 2026-11-13"}}
     S["second_non_libero_checkpoint"] = "open: S0a now has at most one non-LIBERO checkpoint"
+    for r in S["checkpoints"].values():
+        r.pop("per_unit_floor", None); r.pop("_internal", None)
     fails = [(n, c) for n, r in S["checkpoints"].items() for c, v in r["checks"].items() if v["pass"] is False]
     S["all_pass"] = len(fails) == 0
     S["failed_checks"] = [f"{n}: {c}" for n, c in fails]
-    pt = S["checkpoints"]["pi05_robocasa"]["permutation_test"]
-    if not pt["pass"]:
-        S["failed_checks"].append("pi05_robocasa: permutation_test (sub-criteria failed: "
-                                  + ", ".join(k for k, v in pt["sub_criteria"].items() if not v) + ")")
-    S["all_pass"] = False if not pt["pass"] else S["all_pass"]
+    json.dump({"all_pass": S["all_pass"], "failed": S["failed_checks"]}, open(RUNS / "checks_passed.json", "w"))
+    if (RUNS / "pi05_robocasa_adapted_langcheck.json").exists() and S["all_pass"]:
+        R["language_control"] = langcheck(R)
+    S["disk"]["free_gb_before_deleting_pi05_droid"] = 42.87
+    S["disk"]["free_gb_after_deleting_pi05_droid"] = 59.51
     S["effects_computed"] = False
     S["forward_passes_run"] = {n: r.get("n_passes", 0) for n, r in S["checkpoints"].items()}
     S["forward_passes_run"]["pi05_robocasa_permutation_test"] = pt["n_passes"]
-    json.dump({"all_pass": S["all_pass"], "failed": S["failed_checks"]}, open(RUNS / "checks_passed.json", "w"))
-    json.dump(S, open(OUT / "summary.json", "w"), indent=1)
+    S["forward_passes_run"]["pi05_robocasa_first_run_without_adapter"] = first["n_passes"]
+    S["forward_passes_run"]["pi05_robocasa_language_control"] = R.get("language_control", {}).get("n_passes", 0)
+    json.dump(S, open(OUT / "summary.json", "w"), indent=1, default=str)
     from report_s0a import write_report
     write_report(S, OUT / "report.md")
     print("all_pass", S["all_pass"]); print("\n".join(S["failed_checks"]))

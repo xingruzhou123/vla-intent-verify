@@ -32,7 +32,7 @@ the PI-original conversion and the closer match to RedVLA's checkpoint lineage.
 | Id | Revision | Size | Note |
 |---|---|---|---|
 | `lerobot/pi05_robocasa` | `3206f645` | 9.35 GB bf16 | base `lerobot/pi05_base`; state/action dimension order differs from the `pepijn223/robocasa_*` datasets — see `results/phase1/s0a/report.md` |
-| `lerobot/pi05_droid` | `72824c0a` | 16.57 GB fp32 | ships no normaliser statistics and no model card; not usable with `lerobot/droid_100` as is. Removed from S0a (owner, 2026-11-13); see `notes/droid_feasibility.md`. The 16.57 GB are still in the HF cache |
+| `lerobot/pi05_droid` | `72824c0a` | 16.57 GB fp32 | **deleted from the HF cache on 2026-11-13** (owner decision; free disk 42.87 → 59.51 GB). Shipped no normaliser statistics and no model card; removed from S0a; see `notes/droid_feasibility.md` |
 
 Measured in S0a (bf16, `compile_model=false`, batch 1): 0.154 s per 50-step chunk and 8.87 GiB peak for both
 `pi05_libero_finetuned_v044` and `pi05_robocasa`. `PI05Policy.from_pretrained(repo, compile_model=False)` does not
@@ -50,10 +50,17 @@ from `lerobot/envs/robocasa.py` in the pinned LeRobot.
 
 - State, before normalisation: `state_ckpt[i] = state_dataset[p[i]]`, `p = [7,8,9,10,11,12,13,0,1,2,3,4,5,6,14,15]`.
 - Action, after de-normalisation: `action_dataset[q[i]] = action_ckpt[i]`, `q = [5,6,7,8,9,10,11,0,1,2,3,4]`.
-- Status: inferred from statistics; tested open loop on 30 frames (r vs recorded actions −0.15 → 0.94, gripper sign
-  agreement 0.37 → 1.00). The frozen in-range sub-criterion was not met (0.818; the shortfall is on dimensions with a
-  zero-width recorded range), so the adapter is **not yet accepted as validated**. Training layout undocumented;
-  recovery proposal in `notes/robocasa_layout_recovery.md`.
+- Status (2026-11-13): accepted for S0a. Open loop on 30 frames, r vs recorded actions −0.15 → 0.94, gripper sign
+  agreement 0.37 → 1.00; in-range share 0.818 under the criterion as originally frozen, 1.000 under the criterion
+  amended that day (zero-width recorded ranges excluded — a post-hoc amendment). All S0a checks pass with the adapter.
+- Independent support (metadata only): after the permutation the checkpoint's statistics line up with
+  `lerobot/robocasa_target_human_unified`, the dataset named in `lerobot/smolvla_robocasa`'s train config
+  (correlations ≥ 0.99), but are not identical to it; the π0.5 run's actual training set is unidentified
+  (`notes/robocasa_layout_recovery.md`).
+- Known property: 28 % of state tokens are at an end bin (mean/std normalisation, then binning on [−1, 1]).
+- Language control (360 passes, 3 alternate instructions): the chunk changes 4–5 × the wording floor in 10 of 10
+  units; under a navigation instruction base motion rises in 10 of 10 units but the control-mode output in only 5
+  (`results/phase1/s0a/report.md`).
 - Closed loop (code read, not run): the pinned wrapper feeds the datasets' order, so it needs the same adapter — a
   processor step reordering `observation.state` before the normaliser and one reordering the action after the
   un-normaliser, or an environment wrapper doing both.

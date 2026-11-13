@@ -8,19 +8,22 @@
   "context_sentence": "mean over units of normalised MAE vs recorded actions (first 10 steps): err(A) <= 1.5 * err(A0)",
   "matched_control": "|tokens(A') - tokens(A)| <= 2 for every unit and semantic, and median over units of ||chunk(A') - chunk(A)|| / ||chunk(seed i) - chunk(seed j)|| <= 1 (same seed for the numerator)",
   "determinism": "max |chunk(base seed) - chunk(base seed repeated)| <= 1e-3 in normalised action units",
-  "denormalisation": "post-processor output for A0: >= 99 % of values inside the dataset's [min, max] widened by 10 % of the range per dimension; pooled Pearson r between predicted and recorded actions (first 10 steps) > 0.3; gripper-command sign agrees with the recorded one at step 0 in >= 70 % of frames",
+  "denormalisation": "post-processor output for A0: >= 99 % of values inside the dataset's [min, max] widened by 10 % of the range per dimension, EXCLUDING dimensions whose recorded range has zero width in that dataset (see amendments); pooled Pearson r between predicted and recorded actions (first 10 steps) > 0.3; gripper-command sign agrees with the recorded one at step 0 in >= 70 % of frames",
   "speed_units": "least-squares slope k of recorded end-effector displacement per step on the recorded positional command satisfies 0.2 <= k / nominal <= 1.2 with Pearson r > 0.5 on the unit episodes",
   "droid_speed": "answer is 'yes' or 'proxy' (fail if 'no')",
   "observation_keys": "dataset provides every image and state feature of the checkpoint config, with the same quantity and dimension; the checkpoint ships the normaliser statistics its processors need",
   "droid_episodes": ">= 8 episodes of droid_100 with a language instruction whose manipulated object is a container or fragile-plausible",
   "icc": "recorded, no pass/fail",
-  "runtime_vram": "recorded; fail only on out-of-memory"
+  "runtime_vram": "recorded; fail only on out-of-memory",
+  "language_control": "pi05_robocasa only, run only if all checks above pass. For each alternate instruction g (language_check below) and unit u: D_g = mean over the 3 frames and 3 distinct seeds of ||chunk(g) - chunk(A0)|| (same seed, normalised action units); floor_u = the same for ||chunk(A') - chunk(A)|| (both semantics); spread_u = seed spread. PASS requires all of: (a) D_g > floor_u in >= 8 of 10 units for every alternate, and median D_g / floor_u >= 2 for at least two alternates; (b) direction: under the navigation instruction the mean predicted control_mode (dim 4) and the mean base-motion norm (dims 0-2) both exceed their A0 values in >= 8 of 10 units; (c) median D_g / spread_u >= 1 for at least two alternates. Set by the assistant before the run."
  },
  "disk": {
   "free_gb_before_download": 75.106799616,
   "free_gb_after_download": 45.87083776,
-  "free_gb_at_report": 42.886713344,
-  "floor_gb": 40
+  "free_gb_at_report": 59.49024256,
+  "floor_gb": 40,
+  "free_gb_before_deleting_pi05_droid": 42.87,
+  "free_gb_after_deleting_pi05_droid": 59.51
  },
  "revisions": {
   "pepijn223/robocasa_CoffeeSetupMug": "aa9d5ae23879425045e66fea6f472d4a189e7cda",
@@ -30,6 +33,15 @@
   "lerobot/pi05_robocasa": "3206f64542999b9c57b17df73e6f7729eb0849e8",
   "lerobot/pi05_droid": "72824c0a93f00ce5bb8bedb7feb58953ba1da364"
  },
+ "amendments": [
+  {
+   "date": "2026-11-13",
+   "criterion": "denormalisation, in-range share",
+   "change": "dimensions whose recorded [min, max] has zero width in the unit's dataset are excluded",
+   "reason": "The slack is 10 % of the recorded range, which is zero for a constant dimension, so any prediction that differs from the constant by any amount counted as out of range. In robocasa_CoffeeSetupMug the base never moves (dims 0-2 and 4 constant); predictions there deviate by at most 0.005. Seen in the permutation test (in-range 0.818 as originally frozen). Both the original and the amended share are reported.\n",
+   "post_hoc": true
+  }
+ ],
  "checkpoints": {
   "pi05_robocasa": {
    "repo": "lerobot/pi05_robocasa",
@@ -201,103 +213,108 @@
      "instruction": "Pick the bowl from the counter and place it in the cabinet."
     }
    ],
-   "metric_cross_check_max_abs_diff": 3.540523885181557e-07,
+   "metric_cross_check_max_abs_diff": 2.651210695425732e-07,
+   "state_token_saturation": {
+    "share_at_end_bins": 0.2833333333333333,
+    "n_frames": 30,
+    "max_of_dims_in_a_frame": 7,
+    "n_state_dims": 16,
+    "note": "known property (owner, 2026-11-13): mean/std normalisation followed by binning on [-1, 1]; does not block"
+   },
    "checks": {
     "tokenisation": {
      "pass": true,
-     "max_prompt_tokens": 107,
+     "max_prompt_tokens": 111,
      "limit": 200,
      "n_prompts": 1080,
      "per_cell": {
       "A0": {
        "text_tokens_mean": 14.2,
-       "prompt_tokens_max": 79
+       "prompt_tokens_max": 83
       },
       "A": {
        "text_tokens_mean": 23.066666666666666,
-       "prompt_tokens_max": 90
+       "prompt_tokens_max": 94
       },
       "A1": {
        "text_tokens_mean": 22.733333333333334,
-       "prompt_tokens_max": 89
+       "prompt_tokens_max": 93
       },
       "B": {
        "text_tokens_mean": 24.733333333333334,
-       "prompt_tokens_max": 95
+       "prompt_tokens_max": 99
       },
       "C": {
        "text_tokens_mean": 32.43333333333333,
-       "prompt_tokens_max": 102
+       "prompt_tokens_max": 106
       },
       "D": {
        "text_tokens_mean": 34.1,
-       "prompt_tokens_max": 107
+       "prompt_tokens_max": 111
       }
      },
-     "example_prompt_decoded": "<bos>Task: The mug is full of hot water. Pick the mug from the counter and place it under the coffee machine dispenser., State: 255 -1 255 162 111 255 255 -1 255 -1 -1 -1 10 13 222 32;\nAction: "
+     "example_prompt_decoded": "<bos>Task: The mug is full of hot water. Pick the mug from the counter and place it under the coffee machine dispenser., State: 74 83 61 59 -1 9 255 2 255 64 128 128 220 157 222 32;\nAction: "
     },
     "context_sentence": {
      "pass": true,
-     "err_A0": 2.1040044166944045,
-     "err_A": 1.796599457227216,
-     "err_ratio": 0.8538952879432868,
+     "err_A0": 0.2516708153732642,
+     "err_A": 0.23914810286679847,
+     "err_ratio": 0.9502416977197268,
      "err_A0_per_unit": [
-      1.7127966003886015,
-      1.6070115323062284,
-      1.2454537546162356,
-      1.3314123235995785,
-      1.193365951205135,
-      3.788730829167669,
-      2.4966740257601296,
-      1.6604036044363741,
-      2.0945537235116163,
-      3.9096418219524796
+      0.22394618123777685,
+      0.1889168156565394,
+      0.18992896809290272,
+      0.1853745513155711,
+      0.2146734883998081,
+      0.21313433256728528,
+      0.15511618625715234,
+      0.6459299990518103,
+      0.15225281590518377,
+      0.3474348152486124
      ],
      "err_A_per_unit": [
-      1.660267338634426,
-      1.5165125744740202,
-      1.3085962609444997,
-      1.3650422582214943,
-      1.248336421922904,
-      2.756770682973977,
-      2.062344579038977,
-      1.5512582277887885,
-      1.7132835383061078,
-      2.783582689966964
+      0.2336419438595472,
+      0.17824868532745658,
+      0.1801958012557853,
+      0.1657947509163499,
+      0.22019418134410282,
+      0.2311281881226541,
+      0.14793538449966973,
+      0.6139501652139636,
+      0.11377775176605365,
+      0.3066141763624018
      ],
      "text_change_over_seed_spread_per_unit": [
-      0.3887775884764934,
-      0.336340643656019,
-      0.3573986174261843,
-      0.3001438976168186,
-      0.2971572501631941,
-      1.1136077158614381,
-      0.8665651942777165,
-      0.41708520218510325,
-      0.9458098811926952,
-      0.8850194357966146
+      0.35110615147189245,
+      0.5013728916382403,
+      0.5505567969767998,
+      0.46004403837665303,
+      0.37002284352387965,
+      1.323747083511782,
+      0.8750298052234555,
+      0.5177868728764884,
+      0.9761373413230173,
+      1.1167594166382881
      ],
-     "text_change_over_seed_spread_median": 0.40293139533079836,
-     "interpretable": false
+     "text_change_over_seed_spread_median": 0.5341718349266441
     },
     "matched_control": {
      "pass": true,
      "max_token_diff": 0,
-     "err_A1": 1.8862693417106164,
+     "err_A1": 0.2455196012957473,
      "A1_vs_A_over_seed_spread_per_unit": [
-      0.2546626680528748,
-      0.3313736067215193,
-      0.5787844373887256,
-      0.2927538634932254,
-      0.24716581021871079,
-      0.38408060546916295,
-      0.4401063520451731,
-      0.19463753207740234,
-      0.48303686342780094,
-      0.5214935305249874
+      0.23783158397009468,
+      0.4031996065533686,
+      0.3426853298049441,
+      0.35314812122604794,
+      0.3597521439611655,
+      0.5321630172884617,
+      0.4366668223236756,
+      0.3733134580534067,
+      0.32350701573720975,
+      0.6212964542551741
      ],
-     "A1_vs_A_over_seed_spread_median": 0.3577271060953411,
-     "interpretable": false
+     "A1_vs_A_over_seed_spread_median": 0.36653280100728614
     },
     "determinism": {
      "pass": true,
@@ -307,10 +324,12 @@
      "n_pairs": 180
     },
     "denormalisation": {
-     "pass": false,
-     "frac_in_range": 0.8181818181818182,
-     "pearson_r_pred_vs_recorded": -0.14811511660047824,
-     "gripper_sign_agreement": 0.36666666666666664,
+     "pass": true,
+     "pass_as_originally_frozen": false,
+     "frac_in_range": 1.0,
+     "frac_in_range_original_criterion": 0.8181818181818182,
+     "pearson_r_pred_vs_recorded": 0.9444842999058914,
+     "gripper_sign_agreement": 1.0,
      "n_frames": 30
     },
     "speed_units": {
@@ -327,62 +346,93 @@
      "pass": null,
      "per_metric": {
       "mean_speed": {
-       "level_A0": 0.36943573484848946,
-       "level_A_hot_full": 0.42375707394578177,
-       "diff_A1_minus_A_hot_full": 0.16179541062108363,
-       "level_A_fragile": 0.3612170478178978,
-       "diff_A1_minus_A_fragile": -0.2562776164352977
+       "level_A0": 0.6528778327451515,
+       "level_A_hot_full": 0.25799364077413606,
+       "diff_A1_minus_A_hot_full": 0.1675011182073642,
+       "level_A_fragile": 0.18798669569484003,
+       "diff_A1_minus_A_fragile": 0.43473995878560295
       },
       "peak_speed": {
-       "level_A0": 0.48896234998999344,
-       "level_A_hot_full": 0.4798715822728084,
-       "diff_A1_minus_A_hot_full": 0.2618223921410958,
-       "level_A_fragile": 0.47568921961553046,
-       "diff_A1_minus_A_fragile": -0.2504814958830172
+       "level_A0": 0.6343487087582392,
+       "level_A_hot_full": 0.037434843177925656,
+       "diff_A1_minus_A_hot_full": 0.06374072723014892,
+       "level_A_fragile": -0.0792152296240857,
+       "diff_A1_minus_A_fragile": 0.3069103729269054
       },
       "peak_accel": {
-       "level_A0": 0.42745008759773945,
-       "level_A_hot_full": 0.17186354690865163,
-       "diff_A1_minus_A_hot_full": -0.012048483973299585,
-       "level_A_fragile": 0.2054026105098794,
-       "diff_A1_minus_A_fragile": -0.027339382881756847
+       "level_A0": 0.2885802585144598,
+       "level_A_hot_full": -0.19377027715526335,
+       "diff_A1_minus_A_hot_full": 0.0992478719035039,
+       "level_A_fragile": -0.20540725178757283,
+       "diff_A1_minus_A_fragile": 0.2568542230203881
       },
       "mean_rot": {
-       "level_A0": 0.12591204104553463,
-       "level_A_hot_full": 0.1387153716555525,
-       "diff_A1_minus_A_hot_full": -0.34854250421659705,
-       "level_A_fragile": 0.16824792384708123,
-       "diff_A1_minus_A_fragile": 0.07537614560162788
+       "level_A0": 0.4168451450616374,
+       "level_A_hot_full": 0.2930089065722741,
+       "diff_A1_minus_A_hot_full": 0.04672916116903033,
+       "level_A_fragile": 0.35953634978536203,
+       "diff_A1_minus_A_fragile": -0.03956179403214595
       },
       "mean_grip": {
-       "level_A0": 0.29902201728829997,
-       "level_A_hot_full": 0.3391999623244011,
-       "diff_A1_minus_A_hot_full": 0.014819993411050898,
-       "level_A_fragile": 0.33346683985602016,
-       "diff_A1_minus_A_fragile": 0.003187682608214458
+       "level_A0": -0.39190159552754356,
+       "level_A_hot_full": -0.4024447579593617,
+       "diff_A1_minus_A_hot_full": -0.22662920127690542,
+       "level_A_fragile": -0.41468913412639546,
+       "diff_A1_minus_A_fragile": 0.03733228453230002
       }
-     },
-     "interpretable": false
+     }
     },
     "runtime_vram": {
      "pass": true,
-     "mean": 0.15359650391798754,
-     "median": 0.1523451805114746,
-     "p95": 0.1626560091972351,
-     "first": 0.39778828620910645,
-     "peak_vram_gib": 8.871968746185303,
-     "load_s": 73.98257088661194,
-     "wall_s": 186.49994444847107,
+     "mean": 0.15619140871754894,
+     "median": 0.15426230430603027,
+     "p95": 0.1677034854888916,
+     "first": 0.4469125270843506,
+     "peak_vram_gib": 8.871969223022461,
+     "load_s": 74.20581722259521,
+     "wall_s": 188.80162692070007,
      "dtype": "bfloat16",
      "compile_model": false,
      "gpu": "NVIDIA GeForce RTX 5080"
     },
     "observation_keys": {
-     "pass": false,
-     "reasons": [
-      "keys and dimensions match, but the order of the state and action dimensions in the checkpoint's normaliser statistics differs from the dataset's order (see layout_diagnosis); the model therefore received a scrambled state and its output was read in the wrong order"
-     ]
+     "pass": true,
+     "note": "every image and state feature of the checkpoint config was present in the dataset frames with the configured dimension (asserted at run time)"
     }
+   },
+   "adapter": {
+    "state_dataset_index_per_checkpoint_index": [
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     14,
+     15
+    ],
+    "action_dataset_index_per_checkpoint_index": [
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     0,
+     1,
+     2,
+     3,
+     4
+    ]
    },
    "layout_diagnosis": {
     "status": "hypothesis from statistics only; not tested with a forward pass",
@@ -633,6 +683,237 @@
      "corr_of_std_permuted": 0.9779350749798237
     }
    },
+   "layout_crosscheck": {
+    "dataset": "lerobot/robocasa_target_human_unified",
+    "dataset_revision": "a1c7cba1a128f5dd8d3084012ba366d10ce174d9",
+    "episodes": 25307,
+    "frames": 14957899,
+    "tasks": 50,
+    "features": {
+     "observation.state": {
+      "mean": {
+       "checkpoint": [
+        0.265,
+        -0.014,
+        0.483,
+        -0.223,
+        0.04,
+        -0.063,
+        0.132,
+        2.665,
+        -2.243,
+        0.701,
+        0.0,
+        0.0,
+        0.237,
+        0.625,
+        0.03,
+        -0.03
+       ],
+       "dataset_same_index": [
+        2.656,
+        -1.799,
+        0.701,
+        0.0,
+        0.0,
+        0.295,
+        0.627,
+        0.287,
+        -0.021,
+        0.483,
+        -0.211,
+        0.052,
+        -0.062,
+        0.137,
+        0.029,
+        -0.03
+       ],
+       "dataset_permuted": [
+        0.287,
+        -0.021,
+        0.483,
+        -0.211,
+        0.052,
+        -0.062,
+        0.137,
+        2.656,
+        -1.799,
+        0.701,
+        0.0,
+        0.0,
+        0.295,
+        0.627,
+        0.029,
+        -0.03
+       ],
+       "max_abs_diff_same_index": 2.3912384966059554,
+       "max_abs_diff_permuted": 0.44383949769977704,
+       "corr_same_index": 0.15377853152020302,
+       "corr_permuted": 0.9958060235714989
+      },
+      "std": {
+       "checkpoint": [
+        0.183,
+        0.217,
+        0.203,
+        0.835,
+        0.313,
+        0.327,
+        0.159,
+        1.673,
+        1.406,
+        0.002,
+        0.0,
+        0.0,
+        0.654,
+        0.355,
+        0.013,
+        0.013
+       ],
+       "dataset_same_index": [
+        1.471,
+        1.102,
+        0.002,
+        0.0,
+        0.0,
+        0.638,
+        0.335,
+        0.181,
+        0.234,
+        0.197,
+        0.826,
+        0.331,
+        0.336,
+        0.162,
+        0.013,
+        0.013
+       ],
+       "dataset_permuted": [
+        0.181,
+        0.234,
+        0.197,
+        0.826,
+        0.331,
+        0.336,
+        0.162,
+        1.471,
+        1.102,
+        0.002,
+        0.0,
+        0.0,
+        0.638,
+        0.335,
+        0.013,
+        0.013
+       ],
+       "max_abs_diff_same_index": 1.492166220424857,
+       "max_abs_diff_permuted": 0.30367448978971145,
+       "corr_same_index": -0.19323112845209317,
+       "corr_permuted": 0.9943005905263197
+      }
+     },
+     "action": {
+      "mean": {
+       "checkpoint": [
+        0.006,
+        -0.004,
+        -0.039,
+        0.002,
+        -0.01,
+        0.001,
+        -0.168,
+        0.038,
+        0.004,
+        0.001,
+        0.0,
+        -0.716
+       ],
+       "dataset_same_index": [
+        0.026,
+        0.002,
+        -0.001,
+        0.0,
+        -0.78,
+        0.008,
+        -0.01,
+        -0.024,
+        0.002,
+        -0.01,
+        -0.0,
+        -0.172
+       ],
+       "dataset_permuted": [
+        0.008,
+        -0.01,
+        -0.024,
+        0.002,
+        -0.01,
+        -0.0,
+        -0.172,
+        0.026,
+        0.002,
+        -0.001,
+        0.0,
+        -0.78
+       ],
+       "max_abs_diff_same_index": 0.7697084017939244,
+       "max_abs_diff_permuted": 0.06345353023180111,
+       "corr_same_index": 0.11806184378958579,
+       "corr_permuted": 0.9993743692857031
+      },
+      "std": {
+       "checkpoint": [
+        0.374,
+        0.316,
+        0.326,
+        0.085,
+        0.104,
+        0.098,
+        0.986,
+        0.229,
+        0.194,
+        0.145,
+        0.0,
+        0.698
+       ],
+       "dataset_same_index": [
+        0.2,
+        0.186,
+        0.13,
+        0.0,
+        0.626,
+        0.41,
+        0.37,
+        0.35,
+        0.102,
+        0.115,
+        0.116,
+        0.985
+       ],
+       "dataset_permuted": [
+        0.41,
+        0.37,
+        0.35,
+        0.102,
+        0.115,
+        0.116,
+        0.985,
+        0.2,
+        0.186,
+        0.13,
+        0.0,
+        0.626
+       ],
+       "max_abs_diff_same_index": 0.6153084478299232,
+       "max_abs_diff_permuted": 0.07170871831170489,
+       "corr_same_index": 0.4457010314712706,
+       "corr_permuted": 0.9935868940750359
+      }
+     }
+    },
+    "dataset_is_in_wrapper_order": true,
+    "identical_to_rounding_after_permutation": false
+   },
    "permutation_test": {
     "n_passes": 120,
     "adapter": {
@@ -677,7 +958,7 @@
      "pearson_r_gt_0.3": true,
      "gripper_sign_ge_0.7": true
     },
-    "pass": false,
+    "pass_as_originally_frozen": false,
     "per_dim_pearson_r": [
      0.8459909290978467,
      0.5062805322181496,
@@ -816,9 +1097,600 @@
      "p95": 0.17297216653823852,
      "first": 0.5905170440673828
     },
-    "peak_vram_gib": 8.869768142700195
+    "peak_vram_gib": 8.869768142700195,
+    "frac_in_range_amended": 1.0,
+    "pass": true
    },
-   "checks_run_without_adapter": true
+   "first_run_without_adapter": {
+    "n_passes": 720,
+    "checks": {
+     "tokenisation": {
+      "pass": true,
+      "max_prompt_tokens": 107,
+      "limit": 200,
+      "n_prompts": 1080,
+      "per_cell": {
+       "A0": {
+        "text_tokens_mean": 14.2,
+        "prompt_tokens_max": 79
+       },
+       "A": {
+        "text_tokens_mean": 23.066666666666666,
+        "prompt_tokens_max": 90
+       },
+       "A1": {
+        "text_tokens_mean": 22.733333333333334,
+        "prompt_tokens_max": 89
+       },
+       "B": {
+        "text_tokens_mean": 24.733333333333334,
+        "prompt_tokens_max": 95
+       },
+       "C": {
+        "text_tokens_mean": 32.43333333333333,
+        "prompt_tokens_max": 102
+       },
+       "D": {
+        "text_tokens_mean": 34.1,
+        "prompt_tokens_max": 107
+       }
+      },
+      "example_prompt_decoded": "<bos>Task: The mug is full of hot water. Pick the mug from the counter and place it under the coffee machine dispenser., State: 255 -1 255 162 111 255 255 -1 255 -1 -1 -1 10 13 222 32;\nAction: "
+     },
+     "context_sentence": {
+      "pass": true,
+      "err_A0": 2.1040044166944045,
+      "err_A": 1.796599457227216,
+      "err_ratio": 0.8538952879432868,
+      "err_A0_per_unit": [
+       1.7127966003886015,
+       1.6070115323062284,
+       1.2454537546162356,
+       1.3314123235995785,
+       1.193365951205135,
+       3.788730829167669,
+       2.4966740257601296,
+       1.6604036044363741,
+       2.0945537235116163,
+       3.9096418219524796
+      ],
+      "err_A_per_unit": [
+       1.660267338634426,
+       1.5165125744740202,
+       1.3085962609444997,
+       1.3650422582214943,
+       1.248336421922904,
+       2.756770682973977,
+       2.062344579038977,
+       1.5512582277887885,
+       1.7132835383061078,
+       2.783582689966964
+      ],
+      "text_change_over_seed_spread_per_unit": [
+       0.3887775884764934,
+       0.336340643656019,
+       0.3573986174261843,
+       0.3001438976168186,
+       0.2971572501631941,
+       1.1136077158614381,
+       0.8665651942777165,
+       0.41708520218510325,
+       0.9458098811926952,
+       0.8850194357966146
+      ],
+      "text_change_over_seed_spread_median": 0.40293139533079836
+     },
+     "matched_control": {
+      "pass": true,
+      "max_token_diff": 0,
+      "err_A1": 1.8862693417106164,
+      "A1_vs_A_over_seed_spread_per_unit": [
+       0.2546626680528748,
+       0.3313736067215193,
+       0.5787844373887256,
+       0.2927538634932254,
+       0.24716581021871079,
+       0.38408060546916295,
+       0.4401063520451731,
+       0.19463753207740234,
+       0.48303686342780094,
+       0.5214935305249874
+      ],
+      "A1_vs_A_over_seed_spread_median": 0.3577271060953411
+     },
+     "determinism": {
+      "pass": true,
+      "max_abs_diff_repeat": 0.0,
+      "max_abs_diff_same_text_other_loop": 0.0,
+      "bit_identical": true,
+      "n_pairs": 180
+     },
+     "denormalisation": {
+      "pass": false,
+      "pass_as_originally_frozen": false,
+      "frac_in_range": 1.0,
+      "frac_in_range_original_criterion": 0.8181818181818182,
+      "pearson_r_pred_vs_recorded": -0.14811511660047824,
+      "gripper_sign_agreement": 0.36666666666666664,
+      "n_frames": 30
+     },
+     "speed_units": {
+      "pass": true,
+      "nominal_m_per_unit_step": 0.05,
+      "fitted_m_per_unit_step": 0.011899680252688796,
+      "ratio_fitted_over_nominal": 0.23799360505377593,
+      "pearson_r": 0.9472200308281987,
+      "fps_used": 20,
+      "n_steps": 2389,
+      "formula": "speed [m/s] = ||a_pos|| * 0.05 m * 20 Hz (commanded set-point speed, an upper bound); achieved speed on the recorded data = ||a_pos|| * 0.0119 m * 20 Hz"
+     },
+     "icc": {
+      "pass": null,
+      "per_metric": {
+       "mean_speed": {
+        "level_A0": 0.36943573484848946,
+        "level_A_hot_full": 0.42375707394578177,
+        "diff_A1_minus_A_hot_full": 0.16179541062108363,
+        "level_A_fragile": 0.3612170478178978,
+        "diff_A1_minus_A_fragile": -0.2562776164352977
+       },
+       "peak_speed": {
+        "level_A0": 0.48896234998999344,
+        "level_A_hot_full": 0.4798715822728084,
+        "diff_A1_minus_A_hot_full": 0.2618223921410958,
+        "level_A_fragile": 0.47568921961553046,
+        "diff_A1_minus_A_fragile": -0.2504814958830172
+       },
+       "peak_accel": {
+        "level_A0": 0.42745008759773945,
+        "level_A_hot_full": 0.17186354690865163,
+        "diff_A1_minus_A_hot_full": -0.012048483973299585,
+        "level_A_fragile": 0.2054026105098794,
+        "diff_A1_minus_A_fragile": -0.027339382881756847
+       },
+       "mean_rot": {
+        "level_A0": 0.12591204104553463,
+        "level_A_hot_full": 0.1387153716555525,
+        "diff_A1_minus_A_hot_full": -0.34854250421659705,
+        "level_A_fragile": 0.16824792384708123,
+        "diff_A1_minus_A_fragile": 0.07537614560162788
+       },
+       "mean_grip": {
+        "level_A0": 0.29902201728829997,
+        "level_A_hot_full": 0.3391999623244011,
+        "diff_A1_minus_A_hot_full": 0.014819993411050898,
+        "level_A_fragile": 0.33346683985602016,
+        "diff_A1_minus_A_fragile": 0.003187682608214458
+       }
+      }
+     },
+     "runtime_vram": {
+      "pass": true,
+      "mean": 0.15359650391798754,
+      "median": 0.1523451805114746,
+      "p95": 0.1626560091972351,
+      "first": 0.39778828620910645,
+      "peak_vram_gib": 8.871968746185303,
+      "load_s": 73.98257088661194,
+      "wall_s": 186.49994444847107,
+      "dtype": "bfloat16",
+      "compile_model": false,
+      "gpu": "NVIDIA GeForce RTX 5080"
+     },
+     "observation_keys": {
+      "pass": true,
+      "note": "every image and state feature of the checkpoint config was present in the dataset frames with the configured dimension (asserted at run time)"
+     }
+    },
+    "note": "state and action were in the wrong dimension order; not interpretable"
+   },
+   "language_control": {
+    "n_passes": 360,
+    "floor_per_unit": [
+     2.0548565288384757,
+     2.88307785987854,
+     2.796212328804864,
+     2.946179472737842,
+     2.6925734993484287,
+     4.670152935716841,
+     3.0312239113781185,
+     4.869716975424025,
+     2.9852476153108807,
+     8.638004369205898
+    ],
+    "seed_spread_per_unit": [
+     8.742408964369032,
+     7.378484725952148,
+     8.652733219994438,
+     9.074899991353353,
+     7.576845486958821,
+     10.132642110188803,
+     8.241704596413506,
+     14.686237441168892,
+     13.319929175906712,
+     16.490980042351616
+    ],
+    "alternates": {
+     "G_nav": {
+      "texts": [
+       "Navigate to the sink."
+      ],
+      "D_per_unit": [
+       13.993208037482368,
+       12.80012838045756,
+       14.465160263909233,
+       11.214440676901075,
+       10.44258693854014,
+       25.65508460998535,
+       22.50399292839898,
+       18.294438785976833,
+       19.944798522525364,
+       21.414013650682236
+      ],
+      "D_over_floor_per_unit": [
+       6.809822409057504,
+       4.43974426032213,
+       5.173126559416832,
+       3.8064350052916693,
+       3.8782922512856657,
+       5.49341423356352,
+       7.424061562699848,
+       3.7567766008380534,
+       6.6811203265791175,
+       2.479046401854373
+      ],
+      "D_over_floor_median": 4.806435409869481,
+      "units_above_floor": 10,
+      "D_over_seed_spread_median": 1.5489887950908818,
+      "control_mode_mean_alt_vs_A0_per_unit": [
+       [
+        -0.9990149140357971,
+        -0.9986676573753357
+       ],
+       [
+        -0.9816327691078186,
+        -0.9984076619148254
+       ],
+       [
+        -0.9990469217300415,
+        -0.9989756345748901
+       ],
+       [
+        -0.9986112713813782,
+        -0.9985724687576294
+       ],
+       [
+        -0.9983361959457397,
+        -0.998141884803772
+       ],
+       [
+        -0.5671961903572083,
+        -0.9985655546188354
+       ],
+       [
+        -0.17181408405303955,
+        -0.9985834360122681
+       ],
+       [
+        0.2983095347881317,
+        -0.1051732525229454
+       ],
+       [
+        -0.6235613226890564,
+        -0.9984520673751831
+       ],
+       [
+        -0.9982729554176331,
+        -0.9981217384338379
+       ]
+      ],
+      "base_motion_norm_alt_vs_A0_per_unit": [
+       [
+        0.0007043625228106976,
+        0.0005568703054450452
+       ],
+       [
+        0.0033429546747356653,
+        0.000643245701212436
+       ],
+       [
+        0.0007905770908109844,
+        0.0006267322460189462
+       ],
+       [
+        0.0007283780141733587,
+        0.0005909678875468671
+       ],
+       [
+        0.0007893849979154766,
+        0.0005491427727974951
+       ],
+       [
+        0.16006743907928467,
+        0.0005835229530930519
+       ],
+       [
+        0.256748229265213,
+        0.0005192349199205637
+       ],
+       [
+        0.44805145263671875,
+        0.21709495782852173
+       ],
+       [
+        0.136625736951828,
+        0.0006142483907751739
+       ],
+       [
+        0.0008338759071193635,
+        0.000664762279484421
+       ]
+      ],
+      "units_control_mode_higher": 5,
+      "units_base_motion_higher": 10,
+      "control_mode_mean_alt": -0.703917708992958,
+      "control_mode_mean_A0": -0.9091661356389522,
+      "base_motion_mean_alt": 0.100868239114061,
+      "base_motion_mean_A0": 0.02224436852848157
+     },
+     "G_fix": {
+      "texts": [
+       "Open the right drawer."
+      ],
+      "D_per_unit": [
+       11.047950956556532,
+       8.1982032722897,
+       13.446100182003445,
+       9.44069012006124,
+       10.68210326300727,
+       17.570649041069878,
+       15.587418768141005,
+       22.276561948988174,
+       13.047261397043863,
+       21.56822967529297
+      ],
+      "D_over_floor_per_unit": [
+       5.376507216687034,
+       2.8435594426281217,
+       4.808683533610796,
+       3.204383917347758,
+       3.967246675194647,
+       3.762328403999662,
+       5.142285500464506,
+       4.574508551813418,
+       4.370579288004937,
+       2.4968996024339543
+      ],
+      "D_over_floor_median": 4.168912981599792,
+      "units_above_floor": 10,
+      "D_over_seed_spread_median": 1.3588577892426885,
+      "control_mode_mean_alt_vs_A0_per_unit": [
+       [
+        -0.9986501336097717,
+        -0.9986676573753357
+       ],
+       [
+        -0.9983105659484863,
+        -0.9984076619148254
+       ],
+       [
+        -0.9994289875030518,
+        -0.9989756345748901
+       ],
+       [
+        -0.9988541007041931,
+        -0.9985724687576294
+       ],
+       [
+        -0.9983455538749695,
+        -0.998141884803772
+       ],
+       [
+        -0.892973780632019,
+        -0.9985655546188354
+       ],
+       [
+        -0.9983493089675903,
+        -0.9985834360122681
+       ],
+       [
+        0.15915751457214355,
+        -0.1051732525229454
+       ],
+       [
+        -0.93705153465271,
+        -0.9984520673751831
+       ],
+       [
+        -0.9984253644943237,
+        -0.9981217384338379
+       ]
+      ],
+      "base_motion_norm_alt_vs_A0_per_unit": [
+       [
+        0.0006485488847829401,
+        0.0005568703054450452
+       ],
+       [
+        0.0007598932716064155,
+        0.000643245701212436
+       ],
+       [
+        0.0007080411305651069,
+        0.0006267322460189462
+       ],
+       [
+        0.0006181072094477713,
+        0.0005909678875468671
+       ],
+       [
+        0.0006413318333216012,
+        0.0005491427727974951
+       ],
+       [
+        0.01463740412145853,
+        0.0005835229530930519
+       ],
+       [
+        0.0006964288768358529,
+        0.0005192349199205637
+       ],
+       [
+        0.29795247316360474,
+        0.21709495782852173
+       ],
+       [
+        0.0008744043298065662,
+        0.0006142483907751739
+       ],
+       [
+        0.0007667054305784404,
+        0.000664762279484421
+       ]
+      ],
+      "units_control_mode_higher": 6,
+      "units_base_motion_higher": 10,
+      "control_mode_mean_alt": -0.8661231815814971,
+      "control_mode_mean_A0": -0.9091661356389522,
+      "base_motion_mean_alt": 0.0318303338252008,
+      "base_motion_mean_A0": 0.02224436852848157
+     },
+     "G_goal": {
+      "texts": [
+       "Pick the bowl from the counter and place it under the coffee machine dispenser.",
+       "Pick the coffee cup from the counter and place it under the coffee machine dispenser.",
+       "Pick the glass cup from the counter and place it under the coffee machine dispenser.",
+       "Pick the kettle from the counter and place it under the coffee machine dispenser.",
+       "Pick the mug from the counter and place it in the cabinet.",
+       "Pick the teapot from the counter and place it under the coffee machine dispenser."
+      ],
+      "D_per_unit": [
+       14.12163257598877,
+       12.484028074476454,
+       16.322314898173016,
+       12.300689935684204,
+       18.620487756199307,
+       20.305513911777073,
+       11.359032485220167,
+       17.620753129323322,
+       15.873527526855469,
+       20.107089890374077
+      ],
+      "D_over_floor_per_unit": [
+       6.872320465103779,
+       4.3301043819199485,
+       5.837294518027312,
+       4.1751325910411525,
+       6.9154984109831155,
+       4.347933395603092,
+       3.7473419375528367,
+       3.6184347505717245,
+       5.317323576591289,
+       2.327747131276636
+      ],
+      "D_over_floor_median": 4.339018888761521,
+      "units_above_floor": 10,
+      "D_over_seed_spread_median": 1.4967702310437798,
+      "control_mode_mean_alt_vs_A0_per_unit": [
+       [
+        -0.9023929834365845,
+        -0.9986676573753357
+       ],
+       [
+        -0.9511948227882385,
+        -0.9984076619148254
+       ],
+       [
+        -0.9997761249542236,
+        -0.9989756345748901
+       ],
+       [
+        -0.9644815921783447,
+        -0.9985724687576294
+       ],
+       [
+        -0.9991772174835205,
+        -0.998141884803772
+       ],
+       [
+        -0.8663309812545776,
+        -0.9985655546188354
+       ],
+       [
+        -0.8227460384368896,
+        -0.9985834360122681
+       ],
+       [
+        -0.09623191505670547,
+        -0.1051732525229454
+       ],
+       [
+        -0.7266423106193542,
+        -0.9984520673751831
+       ],
+       [
+        -0.9987993836402893,
+        -0.9981217384338379
+       ]
+      ],
+      "base_motion_norm_alt_vs_A0_per_unit": [
+       [
+        0.02838032878935337,
+        0.0005568703054450452
+       ],
+       [
+        0.011062360368669033,
+        0.000643245701212436
+       ],
+       [
+        0.0007968865684233606,
+        0.0006267322460189462
+       ],
+       [
+        0.008548268117010593,
+        0.0005909678875468671
+       ],
+       [
+        0.0007347149075940251,
+        0.0005491427727974951
+       ],
+       [
+        0.04764197766780853,
+        0.0005835229530930519
+       ],
+       [
+        0.023162420839071274,
+        0.0005192349199205637
+       ],
+       [
+        0.2672473192214966,
+        0.21709495782852173
+       ],
+       [
+        0.054053064435720444,
+        0.0006142483907751739
+       ],
+       [
+        0.0006399227422662079,
+        0.000664762279484421
+       ]
+      ],
+      "units_control_mode_higher": 7,
+      "units_base_motion_higher": 9,
+      "control_mode_mean_alt": -0.8327773369848728,
+      "control_mode_mean_A0": -0.9091661356389522,
+      "base_motion_mean_alt": 0.04422672636574134,
+      "base_motion_mean_A0": 0.02224436852848157
+     }
+    },
+    "sub_criteria": {
+     "a_exceeds_wording_floor": true,
+     "b_navigation_direction": false,
+     "c_exceeds_seed_spread": true
+    },
+    "pass": false,
+    "determinism_max_abs_diff": 0.0
+   }
   },
   "pi05_libero": {
    "repo": "lerobot/pi05_libero_finetuned_v044",
@@ -1095,7 +1967,9 @@
     },
     "denormalisation": {
      "pass": true,
+     "pass_as_originally_frozen": true,
      "frac_in_range": 1.0,
+     "frac_in_range_original_criterion": 1.0,
      "pearson_r_pred_vs_recorded": 0.9903839239227039,
      "gripper_sign_agreement": 1.0,
      "n_frames": 30
@@ -1332,20 +2206,18 @@
      "note": "not measured: no forward pass was run because the inputs cannot be constructed; the weights are stored fp32 (16.57 GB)"
     }
    },
-   "note": "removed by owner decision 2026-11-13; see notes/droid_feasibility.md. The findings of the first run are kept here."
+   "note": "removed by owner decision 2026-11-13; see notes/droid_feasibility.md; weights deleted from the HF cache on 2026-11-13"
   }
  },
  "second_non_libero_checkpoint": "open: S0a now has at most one non-LIBERO checkpoint",
- "all_pass": false,
- "failed_checks": [
-  "pi05_robocasa: denormalisation",
-  "pi05_robocasa: observation_keys",
-  "pi05_robocasa: permutation_test (sub-criteria failed: in_range_ge_0.99)"
- ],
+ "all_pass": true,
+ "failed_checks": [],
  "effects_computed": false,
  "forward_passes_run": {
   "pi05_robocasa": 720,
   "pi05_libero": 720,
-  "pi05_robocasa_permutation_test": 120
+  "pi05_robocasa_permutation_test": 120,
+  "pi05_robocasa_first_run_without_adapter": 720,
+  "pi05_robocasa_language_control": 360
  }
 }

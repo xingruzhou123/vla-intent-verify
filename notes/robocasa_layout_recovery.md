@@ -27,3 +27,13 @@ Steps, cheapest first:
 
 What would count as recovered: a dataset or code revision whose stated dimension order equals the adapter's order, and
 whose statistics equal the checkpoint's to rounding.
+
+## Step 1 done (2026-11-13, metadata only)
+
+`lerobot/smolvla_robocasa`'s train config names `lerobot/robocasa_target_human_unified` (revision `a1c7cba1`, 25,307
+episodes, 50 tasks, 188.39 GB; only `meta/info.json`, `meta/stats.json`, `meta/tasks.parquet` and the train config
+were read). That dataset is in the wrapper's order. After the adapter's permutation the π0.5 checkpoint's statistics
+line up with it (correlation of means 0.996 / 0.999 and of SDs 0.994 / 0.994 for state / action, against 0.15 / 0.12
+and −0.19 / 0.45 at the same index), which independently supports the permutation. They are not identical to rounding
+(largest difference 0.44, a base-position mean), so this is not the π0.5 run's exact training set. Steps 2–5 are
+still open and not executed.
